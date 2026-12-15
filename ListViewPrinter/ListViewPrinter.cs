@@ -1524,10 +1524,7 @@ namespace BrightIdeasSoftware
             }
             set {
                 textBrushData = value;
-                if (value != null)
-                {
-                    this.TextBrush = value.GetBrush();
-                }
+                this.TextBrush = value?.GetBrush();
             }
         }
         private IBrushData textBrushData;	
@@ -1569,10 +1566,7 @@ namespace BrightIdeasSoftware
             }
             set {
                 backgroundBrushData = value;
-                if (value != null)
-                {
-                    this.BackgroundBrush = value.GetBrush();
-                }
+                this.BackgroundBrush = value?.GetBrush();
             }
         }
         private IBrushData backgroundBrushData;	
@@ -1618,10 +1612,7 @@ namespace BrightIdeasSoftware
             get { return topBorderPenData; }
             set {
                 topBorderPenData = value;
-                if (value != null)
-                {
-                    this.SetBorderPen(Sides.Top, value.GetPen());
-                }
+                this.SetBorderPen(Sides.Top, value?.GetPen());
             }
         }
         private PenData topBorderPenData;
@@ -1637,10 +1628,7 @@ namespace BrightIdeasSoftware
             get { return leftBorderPenData; }
             set {
                 leftBorderPenData = value;
-                if (value != null)
-                {
-                    this.SetBorderPen(Sides.Left, value.GetPen());
-                }
+                this.SetBorderPen(Sides.Left, value?.GetPen());
             }
         }
         private PenData leftBorderPenData;
@@ -1656,10 +1644,7 @@ namespace BrightIdeasSoftware
             get { return bottomBorderPenData; }
             set {
                 bottomBorderPenData = value;
-                if (value != null)
-                {
-                    this.SetBorderPen(Sides.Bottom, value.GetPen());
-                }
+                this.SetBorderPen(Sides.Bottom, value?.GetPen());
             }
         }
         private PenData bottomBorderPenData;
@@ -1675,10 +1660,7 @@ namespace BrightIdeasSoftware
             get { return rightBorderPenData; }
             set {
                 rightBorderPenData = value;
-                if (value != null)
-                {
-                    this.SetBorderPen(Sides.Right, value.GetPen());
-                }
+                this.SetBorderPen(Sides.Right, value?.GetPen());
             }
         }
         private PenData rightBorderPenData;

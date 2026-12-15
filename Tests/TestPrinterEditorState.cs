@@ -10,6 +10,31 @@ namespace BrightIdeasSoftware.Tests
     [TestClass]
     public class TestPrinterEditorState
     {
+        [TestMethod]
+        public void ClearingDesignerDataClearsDrawingResources() {
+            using (var format = new BlockFormat {
+                TextBrushData = new SolidBrushData(),
+                BackgroundBrushData = new SolidBrushData(),
+                AllBorderPenData = new PenData()
+            })
+            using (format.TextBrush)
+            using (format.BackgroundBrush)
+            using (format.GetBorderPen(Sides.Left))
+            using (format.GetBorderPen(Sides.Right))
+            using (format.GetBorderPen(Sides.Top))
+            using (format.GetBorderPen(Sides.Bottom)) {
+                format.TextBrushData = null;
+                format.BackgroundBrushData = null;
+                format.AllBorderPenData = null;
+                Assert.IsNull(format.TextBrush);
+                Assert.IsNull(format.BackgroundBrush);
+                Assert.IsNull(format.GetBorderPen(Sides.Left));
+                Assert.IsNull(format.GetBorderPen(Sides.Right));
+                Assert.IsNull(format.GetBorderPen(Sides.Top));
+                Assert.IsNull(format.GetBorderPen(Sides.Bottom));
+            }
+        }
+
         private sealed class CustomPenData : PenData { }
         private sealed class CustomBrushData : SolidBrushData { }
 

@@ -83,6 +83,8 @@ namespace BrightIdeasSoftware
 
         public void Dispose() {
             this.UnsubscribeEvents();
+            if (!this.ListView.IsDisposed && !this.ListView.Disposing)
+                this.ListView.RemoveDecoration(this);
             this.Animation.Dispose();
         }
 
@@ -150,13 +152,16 @@ namespace BrightIdeasSoftware
         #region Event handlers
 
         protected virtual void ListView_Disposed(object sender, EventArgs e) {
-            if (this.Animation.Repeat == Repeat.None)
-            {
-                this.Dispose();
-            }
+            this.Dispose();
         }
 
         protected virtual void Animation_Started(object sender, StartAnimationEventArgs e) {
+            if (this.ListView.InvokeRequired) {
+                this.ListView.Invoke((MethodInvoker)delegate { this.Animation_Started(sender, e); });
+                return;
+            }
+            if (this.ListView.IsDisposed || this.ListView.Disposing)
+                return;
             this.Animation.Bounds = this.ListView.ContentRectangle;
             this.ListView.AddDecoration(this);
         }
@@ -164,9 +169,11 @@ namespace BrightIdeasSoftware
         protected virtual void Animation_Stopped(object sender, StopAnimationEventArgs e) {
             if (!this.ListView.IsDisposed && this.ListView.IsHandleCreated) {
                 this.ListView.Invoke((MethodInvoker)delegate {
-                    this.UnsubscribeEvents();
-                    this.ListView.RemoveDecoration(this);
-                    this.Dispose();
+                    // Loop restart raises Stopped and then Started on the timer thread.
+                    if (this.Animation.Repeat == Repeat.Loop)
+                        this.ListView.RemoveDecoration(this);
+                    else
+                        this.Dispose();
                 });
             }
         }

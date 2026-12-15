@@ -557,6 +557,10 @@ namespace BrightIdeasSoftware
                 }
             }
 
+            var choices = column.EditorChoicesGetter?.Invoke(item.RowObject) ?? column.EditorChoices;
+            if (choices != null)
+                return new ChoiceCellEditor(choices, column.EditorAllowsFreeText);
+
             // Ask the registry for an instance of the appropriate editor.
             // Use a default editor if the registry can't create one for us.
             Control editor = ObjectListViewBase.EditorRegistry.GetEditor(item.RowObject, column, value ?? this.GetFirstNonNullValue(column));

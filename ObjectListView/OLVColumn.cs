@@ -427,6 +427,25 @@ namespace BrightIdeasSoftware {
         private EditorCreatorDelegate editorCreator;
 
         /// <summary>
+        /// Choices for a drop-down cell editor. Use plain values or ComboBoxItem
+        /// instances to display labels and write their keys to the model.
+        /// The sequence is read when editing begins. Null uses the normal editor.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IEnumerable EditorChoices { get; set; }
+
+        /// <summary>
+        /// Returns choices for the row being edited. A null result falls back to EditorChoices.
+        /// A control returned by EditorCreator takes precedence over both.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<object, IEnumerable> EditorChoicesGetter { get; set; }
+
+        /// <summary>Allow typed strings in addition to listed choices on a string column.</summary>
+        [Category("Behavior"), DefaultValue(false)]
+        public bool EditorAllowsFreeText { get; set; }
+
+        /// <summary>
         /// Gets or sets whether the button in this column (if this column is drawing buttons) will be enabled
         /// even if the row itself is disabled
         /// </summary>

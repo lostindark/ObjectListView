@@ -59,8 +59,15 @@ namespace ObjectListViewDemo
 
             // Do some fancy editing
             this.columnCookingSkill.CellEditUseWholeCell = true;
-            this.olvComplex.CellEditStarting += listViewComplex_CellEditStarting;
-            this.olvComplex.CellEditFinishing += listViewComplex_CellEditFinishing;
+            // Keep the exact rating if the user accepts the current skill band.
+            new TypedColumn<Person>(this.columnCookingSkill).EditorChoicesGetter = person => {
+                int band = Math.Max(0, Math.Min(cookingSkillTitles.Length - 1, person.CulinaryRating / 10));
+                var choices = new ComboBoxItem[cookingSkillTitles.Length];
+                for (int i = 0; i < choices.Length; i++)
+                    choices[i] = new ComboBoxItem(i == band ? person.CulinaryRating : i * 10, cookingSkillTitles[i]);
+                return choices;
+            };
+            this.columnCookingSkill.ToolTipText = "Double-click a star rating to choose a cooking skill. Press Escape to cancel.";
             this.olvComplex.CellEditValidating += listViewComplex_CellEditValidating;
 
             // Put love heart decorations on one of the items
@@ -122,7 +129,7 @@ namespace ObjectListViewDemo
 
             this.comboBoxHotItemStyle.SelectedIndex = 3; // Translucent
             this.comboBoxView.SelectedIndex = 4; // Details
-            this.comboBoxEditable.SelectedIndex = 0; // Not editable
+            this.comboBoxEditable.SelectedIndex = 2; // Double-click a cooking skill to choose a rating.
         }
 
         private void SetupDecorations() {
@@ -475,29 +482,6 @@ namespace ObjectListViewDemo
             }
         }
 
-        private void listViewComplex_CellEditStarting(object sender, CellEditEventArgs e)
-        {
-            // We only want to mess with the Cooking Skill column
-            if (e.Column.Text != "Cooking skill")
-            {
-                return;
-            }
-
-            Person personBeingEdited = (Person)e.RowObject;
-            ComboBox cb = new ComboBox();
-            cb.Bounds = e.CellBounds;
-            cb.Font = ((ObjectListView)sender).Font;
-            cb.DropDownStyle = ComboBoxStyle.DropDownList;
-            cb.Items.AddRange(new object[] { "Pay to eat out", "Suggest take-away", "Passable", "Seek dinner invitation", "Hire as chef" });
-            cb.SelectedIndex = Math.Max(0, Math.Min(cb.Items.Count - 1, ((int)e.Value) / 10));
-            cb.SelectedIndexChanged += delegate(object o, EventArgs args) {
-                personBeingEdited.CulinaryRating = cb.SelectedIndex * 10;                
-            };
-            ControlUtilities.AutoResizeDropDown(cb);
-
-            e.Control = cb;
-        }
-
         private void listViewComplex_CellEditValidating(object sender, CellEditEventArgs e) {
             // Disallow professions from starting with "a" or "z" -- just to be arbitrary
             if (e.Column.Text == "Occupation") {
@@ -518,25 +502,6 @@ namespace ObjectListViewDemo
                         MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
                 }
             }
-        }
-
-        private void listViewComplex_CellEditFinishing(object sender, CellEditEventArgs e) {
-            // We only want to mess with the Cooking Skill column
-            if (e.Column.Text != "Cooking skill")
-            {
-                return;
-            }
-
-            // ObjectListView will automatically dispose of the control we created.
-            // If we didn't want that (e.g. if the control was expensive to create and we
-            // wanted to cache and reuse it), we would set e.AutoDispose = false
-
-            // Any updating will have been down in the SelectedIndexChanged event handler
-            // Here we simply make the list redraw the involved ListViewItem
-            ((ObjectListView)sender).RefreshItem(e.ListViewItem);
-
-            // We have updated the model object, so we cancel the auto update
-            e.Cancel = true;
         }
 
         #endregion

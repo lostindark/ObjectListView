@@ -185,6 +185,26 @@ A `TreeListView` combines the tree structure of a TreeView with the multi-column
 
 ## Editing cell values
 
+In **Complex Example**, double-click a cooking skill rating to choose a skill level. Press Escape to cancel. The selected key reaches the model through the normal validation and commit process.
+
+```csharp
+listView.CellEditActivation = ObjectListView.CellEditActivateMode.DoubleClick;
+statusColumn.EditorChoices = new[] { "Open", "Done" };
+statusColumn.EditorAllowsFreeText = true;
+
+priorityColumn.EditorChoices = new[] {
+    new ComboBoxItem(1, "Normal"),
+    new ComboBoxItem(2, "Urgent")
+};
+```
+
+Use `EditorChoicesGetter` for choices that depend on the row. A null result falls back to `EditorChoices`. An empty sequence offers no options. A custom `EditorCreator` that returns a control takes priority. Enable free text only for columns that accept strings.
+
+```csharp
+new TypedColumn<Order>(statusColumn).EditorChoicesGetter =
+    order => order.AllowedStatuses;
+```
+
 ListViews normally allow only the primary cell (column 0) to be edited. An ObjectListView allows all cells to be edited. This editing knows to use different editors for different data types. It also allows auto-completion based on existing values for that column.
 
 See [ObjectListView Cell Editing](cell-editing.md#cell-editing-label) for more details.

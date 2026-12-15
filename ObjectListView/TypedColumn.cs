@@ -54,6 +54,30 @@ namespace BrightIdeasSoftware
         }
         private OLVColumn column;
 
+        /// <summary>Fixed choices for the column's drop-down editor.</summary>
+        public IEnumerable EditorChoices {
+            get { return this.column.EditorChoices; }
+            set { this.column.EditorChoices = value; }
+        }
+
+        /// <summary>Get the choices for each row when editing begins.</summary>
+        public Func<T, IEnumerable> EditorChoicesGetter {
+            get {
+                var getter = this.column.EditorChoicesGetter;
+                return getter == null ? null : new Func<T, IEnumerable>(model => getter(model));
+            }
+            set {
+                this.column.EditorChoicesGetter = value == null ? null :
+                    new Func<object, IEnumerable>(model => value((T)model));
+            }
+        }
+
+        /// <summary>Allow new text in a string column's drop-down editor.</summary>
+        public bool EditorAllowsFreeText {
+            get { return this.column.EditorAllowsFreeText; }
+            set { this.column.EditorAllowsFreeText = value; }
+        }
+
         /// <summary>
         /// 
         /// </summary>

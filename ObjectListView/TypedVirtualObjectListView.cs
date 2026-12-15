@@ -523,6 +523,28 @@ namespace BrightIdeasSoftware
 
         #region Object manipulation
 
+        // WinForms keeps virtual selections by index. Capture the models before the
+        // fast source changes what those indices mean, including before filtering.
+        internal void ChangeSource(Action change, bool preserveState = true) {
+            if (!(this.VirtualListDataSource is FastObjectListDataSource<T>) || this.SelectedIndices.Count == 0) {
+                change();
+                this.BuildList();
+                return;
+            }
+
+            int oldCount = this.SelectedIndices.Count;
+            IList selection = preserveState ? this.SelectedModelObjects : null;
+            using (this.SuspendSelectionEventsDuring()) {
+                change();
+                this.SelectedIndices.Clear();
+                this.BuildList();
+                if (selection != null)
+                    this.SelectedModelObjects = selection;
+            }
+            if (this.SelectedIndices.Count != oldCount)
+                this.OnSelectedIndexChanged(EventArgs.Empty);
+        }
+
         /// <summary>
         /// Add the given collection of model objects to this control.
         /// </summary>
@@ -556,8 +578,7 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                this.VirtualListDataSource.AddObjects(snapshot);
-                this.BuildList();
+                this.ChangeSource(() => this.VirtualListDataSource.AddObjects(snapshot));
                 this.SubscribeNotifications(snapshot);
             }
             finally
@@ -649,8 +670,7 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                this.VirtualListDataSource.InsertObjects(index, snapshot);
-                this.BuildList();
+                this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(index, snapshot));
                 this.SubscribeNotifications(snapshot);
             }
             finally
@@ -740,8 +760,7 @@ namespace BrightIdeasSoftware
             ICollection snapshot = this.MaterializeModelObjects(args.ObjectsToRemove);
             try {
                 this.BeginUpdate();
-                this.VirtualListDataSource.RemoveObjects(snapshot);
-                this.BuildList();
+                this.ChangeSource(() => this.VirtualListDataSource.RemoveObjects(snapshot));
                 this.UnsubscribeNotifications(snapshot);
             }
             finally {
@@ -836,8 +855,7 @@ namespace BrightIdeasSoftware
             snapshot = args.NewObjects == null ? null : this.MaterializeModelObjects(args.NewObjects);
             this.BeginUpdate();
             try {
-                this.VirtualListDataSource.SetObjects(snapshot);
-                this.BuildList();
+                this.ChangeSource(() => this.VirtualListDataSource.SetObjects(snapshot), preserveState);
                 this.UpdateNotificationSubscriptions(snapshot);
             }
             finally {
@@ -1302,13 +1320,7 @@ namespace BrightIdeasSoftware
 
             this.BeginUpdate();
             try {
-                int originalSize = this.VirtualListSize;
-                filterable.ApplyFilters(this.ModelFilter, this.ListFilter);
-                this.BuildList();
-
-                //// If the filtering actually did something, rebuild the groups if they are being shown
-                //if (originalSize != this.VirtualListSize && this.ShowGroups)
-                //    this.BuildGroups();
+                this.ChangeSource(() => filterable.ApplyFilters(this.ModelFilter, this.ListFilter));
             }
             finally {
                 this.EndUpdate();

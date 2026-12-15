@@ -182,6 +182,35 @@ namespace BrightIdeasSoftware.Tests
     [STATestClass]
     public class TestFastOlvSelection : TestOlvSelection
     {
+        [TestMethod]
+        public void FastSelectionFollowsSurvivingModelsAcrossMutations() {
+            var rows = PersonDb.All.Take(5).ToArray();
+            this.olv.SetObjects(rows);
+            this.olv.SelectedObjects = new object[] { rows[1], rows[3] };
+            this.olv.RemoveObject(rows[0]);
+            CollectionAssert.AreEqual(new[] { rows[1], rows[3] }, this.olv.SelectedModelObjects);
+            this.olv.InsertObjects(0, new[] { rows[0] });
+            CollectionAssert.AreEqual(new[] { rows[1], rows[3] }, this.olv.SelectedModelObjects);
+            this.olv.UseFiltering = true;
+            this.olv.ModelFilter = new ModelFilter(row => row != rows[0] && row != rows[1]);
+            Assert.AreSame(rows[3], this.olv.SelectedObject);
+            this.olv.ModelFilter = null;
+            Assert.AreSame(rows[3], this.olv.SelectedObject);
+            this.olv.RemoveObject(rows[3]);
+            Assert.IsEmpty(this.olv.SelectedObjects);
+        }
+
+        [TestMethod]
+        public void FastReplacementHonorsPreserveState() {
+            var rows = PersonDb.All.Take(4).ToArray();
+            this.olv.SetObjects(rows);
+            this.olv.SelectedObject = rows[1];
+            this.olv.SetObjects(rows.Reverse(), true);
+            Assert.AreSame(rows[1], this.olv.SelectedObject);
+            this.olv.SetObjects(rows, false);
+            Assert.IsEmpty(this.olv.SelectedObjects);
+        }
+
         protected override TypedObjectListView<object> GetObjectListView()
         {
             return mainForm.fastObjectListView1;

@@ -795,12 +795,17 @@ namespace BrightIdeasSoftware
             int count = removed.Cast<object>().Count(model => model != null);
             if (count == 0 || added.Cast<object>().Count(model => model != null) != count)
                 return;
+
+            int destination = adding.Index;
+            if (this.IsFiltering)
+                destination = this.GetFilteredMoveDestination(destination, source == this ? removed : null);
+
             this.BeginUpdate();
             try {
                 if (source == this) {
-                    this.ApplyMove(adding.Index, removed, added);
+                    this.ApplyMove(destination, removed, added);
                 } else {
-                    this.InsertApprovedObjects(adding.Index, added, append && adding.Index == index);
+                    this.InsertApprovedObjects(destination, added, append && adding.Index == index);
                     source.BeginUpdate();
                     try {
                         source.RemoveApprovedObjects(removed);
@@ -811,6 +816,36 @@ namespace BrightIdeasSoftware
             } finally {
                 this.EndUpdate();
             }
+        }
+
+        // Drop positions count visible rows. Find the next surviving visible model,
+        // then count its position in the full source after removal, including hidden rows.
+        private int GetFilteredMoveDestination(int index, ICollection removed) {
+            IEnumerable models = this.ModelObjects;
+            if (models == null)
+                return 0;
+
+            var moving = removed == null ? null : new HashSet<object>(removed.Cast<object>());
+            object next = null;
+            for (int i = 0; i < this.GetItemCount(); i++) {
+                object model = this.GetModelAt(i);
+                if (moving != null && moving.Contains(model))
+                    continue;
+                if (index-- <= 0) {
+                    next = model;
+                    break;
+                }
+            }
+
+            int position = 0;
+            foreach (object model in models) {
+                if (moving != null && moving.Contains(model))
+                    continue;
+                if (next != null && Object.Equals(model, next))
+                    break;
+                position++;
+            }
+            return position;
         }
 
         internal virtual void ApplyMove(int index, ICollection removed, ICollection added) {

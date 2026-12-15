@@ -127,6 +127,21 @@ namespace BrightIdeasSoftware.Tests
         }
 
         [TestMethod]
+        [DataRow(2, "A", "CADE", "BCADE")]
+        [DataRow(4, "A", "CDEA", "BCDEA")]
+        [DataRow(2, "E", "ACED", "ABCED")]
+        public void FilteredMovesResolveVisibleDestinationInSource(int index, string moved, string visible, string stored) {
+            this.list.UseFiltering = true;
+            this.list.ModelFilter = new ModelFilter(model => model != Row('B'));
+            Assert.AreEqual("ACDE", this.DisplayedOrder());
+            this.list.MoveObjects(index, moved.Select(this.Row).ToArray());
+            Assert.AreEqual(visible, this.DisplayedOrder());
+            Assert.AreEqual(stored, this.StoredOrder());
+            this.list.ModelFilter = null;
+            Assert.AreEqual(stored, this.DisplayedOrder());
+        }
+
+        [TestMethod]
         public void EmptyInsertionPayloadDoesNotDeleteMovedRows() {
             this.list.ItemsAdding += (_, e) => e.ObjectsToAdd = null;
             this.MoveAndAssert(3, "A", "ABCDE");

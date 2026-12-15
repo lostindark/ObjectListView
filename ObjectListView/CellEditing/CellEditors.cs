@@ -341,16 +341,28 @@ namespace BrightIdeasSoftware
 
             if (this.singlePrecision) {
                 if (!float.TryParse(this.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float result)
-                    || float.IsInfinity(result))
+                    || float.IsInfinity(result) || (result == 0 && HasNonZeroSignificand(this.Text)))
                     return false;
                 value = result;
             } else {
                 if (!double.TryParse(this.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double result)
-                    || double.IsInfinity(result))
+                    || double.IsInfinity(result) || (result == 0 && HasNonZeroSignificand(this.Text)))
                     return false;
                 value = result;
             }
             return true;
+        }
+
+        // TryParse can succeed with zero when the magnitude is below the smallest
+        // representable value. Exponent digits alone do not make a zero nonzero.
+        private static bool HasNonZeroSignificand(string text) {
+            foreach (char c in text) {
+                if (c == 'e' || c == 'E')
+                    break;
+                if (c >= '1' && c <= '9')
+                    return true;
+            }
+            return false;
         }
     }
 

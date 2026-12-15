@@ -56,7 +56,21 @@ namespace BrightIdeasSoftware.Tests {
         }
 
         [TestMethod]
+        [DataRow(true, "1e-60")]
+        [DataRow(false, "-1e-500")]
+        public void UnderflowDoesNotOverwriteModelButExplicitZeroIsValid(bool singlePrecision, string text) {
+            Start(singlePrecision ? (object)1f : 1d);
+            editor.Text = text;
+            Assert.IsFalse(list.PossibleFinishCellEditing());
+            Assert.IsNull(saved);
+            editor.Text = "-0e-60";
+            Assert.IsTrue(list.PossibleFinishCellEditing());
+            Assert.AreEqual(singlePrecision ? (object)0f : 0d, saved);
+        }
+
+        [TestMethod]
         [DataRow("invalid")]
+        [DataRow("1e-500")]
         [DataRow("1e500")]
         public void InvalidInputNeverWritesToModel(string text) {
             Start(1.5d);

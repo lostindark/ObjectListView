@@ -120,6 +120,7 @@ namespace BrightIdeasSoftware
                 int sortOrder = reader.ReadInt32();
                 byte showGroups = reader.ReadByte();
                 if (view < (int)View.LargeIcon || view > (int)View.Tile ||
+                    (view == (int)View.Tile && (this.VirtualMode || this.CheckBoxes)) ||
                     sortColumn < -1 || sortColumn >= this.AllColumns.Count ||
                     sortOrder < (int)SortOrder.None || sortOrder > (int)SortOrder.Descending ||
                     showGroups > 1)

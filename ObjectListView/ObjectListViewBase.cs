@@ -4104,15 +4104,15 @@ namespace BrightIdeasSoftware
                     this.SetupBaseImageList();
                 } else {
                     this.Freeze();
+                    try {
+                        if (value == View.Tile)
+                            this.CalculateReasonableTileSize();
 
-                    if (value == View.Tile)
-                    {
-                        this.CalculateReasonableTileSize();
+                        base.View = value;
+                        this.SetupBaseImageList();
+                    } finally {
+                        this.Unfreeze();
                     }
-
-                    base.View = value;
-                    this.SetupBaseImageList();
-                    this.Unfreeze();
                 }
             }
         }

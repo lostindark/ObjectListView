@@ -27,6 +27,28 @@ namespace BrightIdeasSoftware.Tests
         [DataRow(0)]
         [DataRow(1)]
         [DataRow(2)]
+        public void IncompatibleTileLayoutLeavesListUnchanged(int kind) {
+            using (var source = CreateList(0))
+            using (var target = CreateList(kind)) {
+                source.View = View.Tile;
+                source.AllColumns[0].Width = 201;
+                if (kind == 0)
+                    target.CheckBoxes = true;
+                target.PrimarySortColumn = target.AllColumns[0];
+                target.PrimarySortOrder = SortOrder.Descending;
+                byte[] before = target.SaveState();
+                Assert.IsFalse(target.RestoreState(source.SaveState()));
+                CollectionAssert.AreEqual(before, target.SaveState());
+                Assert.IsFalse(target.Frozen);
+                Assert.ThrowsExactly<NotSupportedException>(() => target.View = View.Tile);
+                Assert.IsFalse(target.Frozen);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        [DataRow(2)]
         public void Test_LayoutRoundTrip_PreservesHiddenColumnsAndSorting(int kind) {
             using (var list = CreateList(kind)) {
                 list.PrimarySortColumn = list.AllColumns[1];

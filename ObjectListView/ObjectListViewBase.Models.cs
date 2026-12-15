@@ -789,9 +789,12 @@ namespace BrightIdeasSoftware
             }
         }
 
-        private void TransferObjects(ObjectListViewBase source, int index, ICollection removed, ICollection added, bool append) {
+        private void TransferObjects(ObjectListViewBase source, int index, ICollection removed, ICollection added,
+            bool append, Dictionary<object, int> removalBalance) {
             var expected = BatchCounts(added);
+            var requested = new Dictionary<object, int>(expected);
             this.AdjustCounts(expected, 1);
+            bool newModels = expected.All(pair => requested[pair.Key] == pair.Value);
             ICollection previousAddition = this.approvedAddition;
             try {
                 this.approvedAddition = added;
@@ -805,8 +808,18 @@ namespace BrightIdeasSoftware
 
             // A virtual source or an override may silently ignore all or part of a write.
             this.AdjustCounts(expected, -1);
-            if (expected.Values.Any(count => count > 0))
+            if (expected.Values.Any(count => count > 0)) {
+                if (newModels) {
+                    var written = new List<object>();
+                    foreach (object model in added) {
+                        if (model != null && !ConsumeOccurrence(expected, model))
+                            written.Add(model);
+                    }
+                    if (written.Count > 0)
+                        this.RemoveObjects(written);
+                }
                 return;
+            }
 
             ICollection previousRemoval = source.approvedRemoval;
             try {
@@ -814,6 +827,16 @@ namespace BrightIdeasSoftware
                 source.RemoveObjects(removed);
             } finally {
                 source.approvedRemoval = previousRemoval;
+            }
+
+            // An override can refuse removal even after ItemsRemoving approved it.
+            // Undo an unambiguous copy only if every source occurrence is still there.
+            // Removing by equality could otherwise delete an older destination row.
+            if (newModels) {
+                source.AdjustCounts(removalBalance, 1);
+                var original = BatchCounts(removed);
+                if (removalBalance.All(pair => original[pair.Key] == pair.Value))
+                    this.RemoveObjects(added);
             }
         }
 
@@ -835,9 +858,10 @@ namespace BrightIdeasSoftware
                 return;
             int displaced = 0;
             if (source == this) {
-                foreach (object model in removed) {
-                    int position = model == null ? -1 : this.IndexOf(model);
-                    if (position >= 0 && position < index)
+                var moving = BatchCounts(removed);
+                int limit = Math.Min(index, this.GetItemCount());
+                for (int i = 0; i < limit; i++) {
+                    if (ConsumeOccurrence(moving, this.GetModelAt(i)))
                         displaced++;
                 }
             }
@@ -863,11 +887,18 @@ namespace BrightIdeasSoftware
                 if (source == this) {
                     this.ApplyMove(destination, removed, added);
                 } else {
-                    this.TransferObjects(source, destination, removed, added, append && adding.Index == index);
+                    this.TransferObjects(source, destination, removed, added, append && adding.Index == index, missing);
                 }
             } finally {
                 this.EndUpdate();
             }
+        }
+
+        private static bool ConsumeOccurrence(Dictionary<object, int> counts, object model) {
+            if (counts == null || model == null || !counts.TryGetValue(model, out int remaining) || remaining <= 0)
+                return false;
+            counts[model] = remaining - 1;
+            return true;
         }
 
         // Drop positions count visible rows. Find the next surviving visible model,
@@ -877,11 +908,12 @@ namespace BrightIdeasSoftware
             if (models == null)
                 return 0;
 
-            var moving = removed == null ? null : new HashSet<object>(removed.Cast<object>());
+            var moving = removed == null ? null : BatchCounts(removed);
             object next = null;
-            for (int i = 0; i < this.GetItemCount(); i++) {
-                object model = this.GetModelAt(i);
-                if (moving != null && moving.Contains(model))
+            int anchor = 0;
+            for (; anchor < this.GetItemCount(); anchor++) {
+                object model = this.GetModelAt(anchor);
+                if (ConsumeOccurrence(moving, model))
                     continue;
                 if (index-- <= 0) {
                     next = model;
@@ -889,13 +921,21 @@ namespace BrightIdeasSoftware
                 }
             }
 
+            // Identify the anchor by occurrence as well as value.
+            int earlier = 0;
+            if (next != null) {
+                for (int i = 0; i < anchor; i++)
+                    if (Object.Equals(this.GetModelAt(i), next))
+                        earlier++;
+            }
+
+            moving = removed == null ? null : BatchCounts(removed);
             int position = 0;
             foreach (object model in models) {
-                if (moving != null && moving.Contains(model))
-                    continue;
-                if (next != null && Object.Equals(model, next))
+                if (next != null && Object.Equals(model, next) && earlier-- == 0)
                     break;
-                position++;
+                if (!ConsumeOccurrence(moving, model))
+                    position++;
             }
             return position;
         }

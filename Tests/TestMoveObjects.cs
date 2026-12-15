@@ -140,14 +140,32 @@ namespace BrightIdeasSoftware.Tests
             public override void InsertObjects(int index, System.Collections.IEnumerable models) { }
         }
 
-        private void Drop(ObjectListViewBase source, ObjectListViewBase target, bool append) {
+        private sealed class PartialList : ObjectListView {
+            public override void AddObjects(System.Collections.IEnumerable models) {
+                base.AddObjects((System.Collections.IEnumerable)models.Cast<object>().Take(1));
+            }
+        }
+
+        [TestMethod]
+        public void PartialDropRollsBackNewRowsWithoutRemovingSource() {
+            using (var target = new PartialList()) {
+                target.SetObjects(new[] { Row('A') });
+                this.Drop(this.list, target, true, Row('B'), Row('C'));
+                Assert.AreEqual("ABCDE", this.StoredOrder());
+                Assert.AreEqual(1, target.GetItemCount());
+                Assert.AreSame(Row('A'), target.GetModelAt(0));
+            }
+        }
+
+        private void Drop(ObjectListViewBase source, ObjectListViewBase target, bool append, params Person[] models) {
             using (var sink = new RearrangingDropSink(true) { ListView = target }) {
                 var args = new ModelDropEventArgs {
                     DropTargetIndex = 0,
                     DropTargetLocation = append ? DropTargetLocation.Background : DropTargetLocation.AboveItem
                 };
                 typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceListView)).SetValue(args, source);
-                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceModels)).SetValue(args, new[] { Row('B') });
+                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceModels)).SetValue(args,
+                    models.Length == 0 ? new[] { Row('B') } : models);
                 sink.RearrangeModels(args);
             }
         }
@@ -172,9 +190,11 @@ namespace BrightIdeasSoftware.Tests
         public void DropRespectsSourceRemovalOverride() {
             using (var source = new ProtectedList()) {
                 source.SetObjects(this.rows);
+                this.list.SetObjects(new[] { Row('A') });
                 this.Drop(source, this.list, true);
                 Assert.IsTrue(source.RemovalRequested);
                 Assert.AreEqual(5, source.GetItemCount());
+                Assert.AreEqual("A", this.StoredOrder());
             }
         }
 
@@ -198,6 +218,16 @@ namespace BrightIdeasSoftware.Tests
             Assert.AreEqual(stored, this.StoredOrder());
             this.list.ModelFilter = null;
             Assert.AreEqual(stored, this.DisplayedOrder());
+        }
+
+        [TestMethod]
+        public void FilteredMoveCountsOnlyTheRequestedOccurrence() {
+            this.list.SetObjects(new[] { Row('A'), Row('B'), Row('C'), Row('A'), Row('D'), Row('E') });
+            this.list.UseFiltering = true;
+            this.list.ModelFilter = new ModelFilter(model => model != Row('B'));
+            this.list.MoveObjects(5, new[] { Row('A') });
+            Assert.AreEqual("BCADEA", this.StoredOrder());
+            Assert.AreEqual("CADEA", this.DisplayedOrder());
         }
 
         [TestMethod]

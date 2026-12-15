@@ -27,9 +27,7 @@ namespace BrightIdeasSoftware.Design
 
         protected override object SetItems(object editValue, object[] value) {
             var list = this.ListView;
-            list.AllColumns.Clear();
-            list.AllColumns.AddRange(value.Cast<OLVColumn>());
-            list.RebuildColumns();
+            ColumnCollectionUpdate.Apply(list, value.Cast<OLVColumn>());
             return list.Columns;
         }
 

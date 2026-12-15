@@ -1582,18 +1582,23 @@ namespace BrightIdeasSoftware
                             m.Result = (IntPtr)1; // prevent the change from happening
                             isMsgHandled = true;
                         }
-                        else if (this.OwnerDraw && this.View == View.Details &&
-                            (nmheader.nhdr.code == HDN_DIVIDERDBLCLICKA || nmheader.nhdr.code == HDN_DIVIDERDBLCLICKW)) {
-                            this.ResizeOwnerDrawnColumnToContents(column);
-                            m.Result = (IntPtr)1;
-                            isMsgHandled = true;
+                        else {
+                            this.resizingColumn = column;
+                            this.initialColumnWidth = column.Width;
+                            if (nmheader.nhdr.code == HDN_DIVIDERDBLCLICKA || nmheader.nhdr.code == HDN_DIVIDERDBLCLICKW) {
+                                if (this.OwnerDraw && this.View == View.Details) {
+                                    this.ResizeOwnerDrawnColumnToContents(column);
+                                    m.Result = (IntPtr)1;
+                                    isMsgHandled = true;
+                                }
+                                this.CompleteColumnResize();
+                            }
                         }
                     }
                     break;
                 case HDN_ENDTRACKA:
                 case HDN_ENDTRACKW:
-                    //if (this.ShowGroups)
-                    //    this.ResizeLastGroup();
+                    this.CompleteColumnResize();
                     break;
                 case HDN_TRACKA:
                 case HDN_TRACKW:

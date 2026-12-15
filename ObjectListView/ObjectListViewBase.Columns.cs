@@ -37,7 +37,75 @@ using System.Threading;
 
 namespace BrightIdeasSoftware
 {
+    /// <summary>Aspects of the layout changed by one user action.</summary>
+    [Flags]
+    public enum ColumnLayoutChange {
+        /// <summary>No layout changes.</summary>
+        None = 0,
+        /// <summary>The set of displayed columns changed.</summary>
+        Visibility = 1,
+        /// <summary>Visible columns changed relative order.</summary>
+        Order = 2,
+        /// <summary>A header was resized.</summary>
+        Width = 4
+    }
+
+    /// <summary>Describes a completed interactive change to the columns.</summary>
+    public sealed class ColumnLayoutChangedEventArgs : EventArgs {
+        /// <summary>Describe one completed layout operation.</summary>
+        public ColumnLayoutChangedEventArgs(ColumnLayoutChange changes) {
+            this.Changes = changes;
+        }
+
+        /// <summary>The changes made by this operation.</summary>
+        public ColumnLayoutChange Changes { get; }
+    }
+
     public abstract partial class ObjectListViewBase {
+        /// <summary>
+        /// Raised after a user applies the column chooser, toggles a column, reorders
+        /// a header or finishes resizing it. SaveState can be called from the handler.
+        /// Programmatic changes and RestoreState do not raise this event.
+        /// </summary>
+        [Category("Behavior")]
+        public event EventHandler<ColumnLayoutChangedEventArgs> ColumnLayoutChanged;
+
+        /// <summary>Raise the layout notification after the new state is available.</summary>
+        protected virtual void OnColumnLayoutChanged(ColumnLayoutChangedEventArgs e) {
+            this.ColumnLayoutChanged?.Invoke(this, e);
+        }
+
+        internal OLVColumn[] CaptureColumnLayout() {
+            return this.Columns.Cast<OLVColumn>().OrderBy(c => c.DisplayIndex).ToArray();
+        }
+
+        internal void NotifyColumnLayoutChange(OLVColumn[] before) {
+            var after = this.CaptureColumnLayout();
+            var change = ColumnLayoutChange.None;
+            if (before.Length != after.Length || before.Except(after).Any())
+                change |= ColumnLayoutChange.Visibility;
+            if (!before.Intersect(after).SequenceEqual(after.Intersect(before)))
+                change |= ColumnLayoutChange.Order;
+            if (change != ColumnLayoutChange.None)
+                this.OnColumnLayoutChanged(new ColumnLayoutChangedEventArgs(change));
+        }
+
+        private OLVColumn resizingColumn;
+        private int initialColumnWidth;
+
+        private void CompleteColumnResize() {
+            OLVColumn column = this.resizingColumn;
+            this.resizingColumn = null;
+            if (column == null || !this.IsHandleCreated)
+                return;
+            int width = this.initialColumnWidth;
+            // Native auto-size and non-live resizing apply the final width after WM_NOTIFY.
+            this.BeginInvoke((MethodInvoker)delegate {
+                if (!this.IsDisposed && column.ListView == this && column.Width != width)
+                    this.OnColumnLayoutChanged(new ColumnLayoutChangedEventArgs(ColumnLayoutChange.Width));
+            });
+        }
+
         #region Column header clicking, column hiding and resizing
 
         /// <summary>
@@ -411,7 +479,14 @@ namespace BrightIdeasSoftware
             menuItemClicked.Checked = !menuItemClicked.Checked;
             col.IsVisible = menuItemClicked.Checked;
             this.contextMenuStaysOpen = this.SelectColumnsMenuStaysOpen;
-            this.BeginInvoke(new MethodInvoker(this.RebuildColumns));
+            this.BeginInvoke((MethodInvoker)delegate {
+                if (this.IsDisposed)
+                    return;
+                // Earlier queued toggles may have already rebuilt the same layout.
+                var before = this.CaptureColumnLayout();
+                this.RebuildColumns();
+                this.NotifyColumnLayoutChange(before);
+            });
         }
         private bool contextMenuStaysOpen;
 
@@ -455,7 +530,15 @@ namespace BrightIdeasSoftware
             // at this point, the DisplayIndex's of the columns are not yet as they are
             // going to be. So we have to invoke a method to run later that will remember
             // what the real DisplayIndex's are.
-            this.BeginInvoke(new MethodInvoker(this.RememberDisplayIndicies));
+            if (e.Cancel || e.OldDisplayIndex == e.NewDisplayIndex || !this.IsHandleCreated)
+                return;
+            this.BeginInvoke((MethodInvoker)delegate {
+                if (this.IsDisposed)
+                    return;
+                this.RememberDisplayIndicies();
+                if (e.Header.ListView == this && e.Header.DisplayIndex != e.OldDisplayIndex)
+                    this.OnColumnLayoutChanged(new ColumnLayoutChangedEventArgs(ColumnLayoutChange.Order));
+            });
         }
 
         private void RememberDisplayIndicies() {

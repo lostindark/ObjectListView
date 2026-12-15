@@ -119,6 +119,7 @@ namespace BrightIdeasSoftware
         /// <param name="view"></param>
         protected void Apply(ObjectListViewBase olv, View view)
         {
+            var before = olv.CaptureColumnLayout();
             olv.Freeze();
 
             // Update the column definitions to reflect whether they have been hidden
@@ -160,6 +161,7 @@ namespace BrightIdeasSoftware
             }
 
             olv.Unfreeze();
+            olv.NotifyColumnLayoutChange(before);
         }
 
         #region Event handlers

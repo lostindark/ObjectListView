@@ -58,6 +58,10 @@ namespace ObjectListViewDemo {
 
             // Just one line of code make everything happen.
             this.olvSimple.SetObjects(Coordinator.PersonList);
+            this.olvSimple.ColumnLayoutChanged += (_, e) => {
+                // An application can persist olvSimple.SaveState() here.
+                Coordinator.ToolStripStatus1 = $"Column layout changed ({e.Changes}). {this.olvSimple.Columns.Count} columns visible.";
+            };
         }
 
         private void SetupEditingOnSalary() {

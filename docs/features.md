@@ -311,6 +311,16 @@ When one or more rows are selected and the user pressed Ctrl-C, a text represent
 
 ## Save and restore state
 
+In **Simple Example**, resize or drag a column, or use the header menu to toggle a column. The status bar shows the completed change. Subscribe to `ColumnLayoutChanged` to persist the resulting layout.
+
+```csharp
+listView.ColumnLayoutChanged += (_, e) => {
+    Settings.Default.ListLayout = listView.SaveState();
+};
+```
+
+The example assumes a user setting named `ListLayout` of type `byte[]`. Save your settings on exit. The `e.Changes` flags distinguish `Width`, `Order` and `Visibility`. Applying several changes in the column chooser raises one event. Restoring state and setting column properties in code do not raise it.
+
 If the user makes adjustments to the size, order and selection of columns in one of your ListViews, it would be good manners to make sure those changes are still there when the user runs your application tomorrow. The methods `SaveState()` and `RestoreState()` let you do this effortlessly.
 
 <a name="user-selection-of-visible-columns"></a>

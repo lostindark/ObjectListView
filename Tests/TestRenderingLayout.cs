@@ -14,6 +14,7 @@ namespace BrightIdeasSoftware.Tests {
     [SuppressMessage("Design", "CA1001", Justification = "TestCleanup disposes the hosted form and image list.")]
     public class TestRenderingLayout {
         private static readonly string[] Rows = { "row" };
+        private static readonly string[] TileRows = { "one", "two", "three", "four", "five", "six" };
         private static readonly string[] WrappedRows = { "several words that cannot fit on a single line" };
         private static readonly string[] AlignmentRows = { "WWWWWWWW\nI" };
         private static readonly int[] TestDpis = { 96, 144, 192 };
@@ -106,6 +107,34 @@ namespace BrightIdeasSoftware.Tests {
                     Assert.AreEqual(layout.CellBounds, list.CalculateCellBounds(item, 0));
                     Assert.IsFalse(editor.IntersectsWith(layout.CheckBoxBounds));
                     Assert.IsFalse(editor.IntersectsWith(layout.ImageBounds));
+                }
+            }
+        }
+
+        [TestMethod]
+        public void TileSizeChangesReflowExistingItemsImmediately() {
+            using (ObjectListView list = new ObjectListView()) {
+                ConfigureList(list, false);
+                list.View = View.Tile;
+                Size small = new Size(120, 40);
+                list.TileSize = small;
+                Show(list);
+                list.SetObjects(TileRows);
+                list.Refresh();
+                Rectangle[] original = Array.ConvertAll(TileRows, row => list.ModelToItem(row).Bounds);
+                Assert.AreNotEqual(original[0].Location, original[1].Location);
+
+                list.TileSize = new Size(240, 80);
+                for (int i = 0; i < list.Items.Count; i++) {
+                    for (int j = 0; j < i; j++) {
+                        Assert.IsFalse(list.Items[i].Bounds.IntersectsWith(list.Items[j].Bounds),
+                            $"Tiles {i} and {j} overlap after growing.");
+                    }
+                }
+
+                list.TileSize = small;
+                for (int i = 0; i < TileRows.Length; i++) {
+                    Assert.AreEqual(original[i], list.ModelToItem(TileRows[i]).Bounds);
                 }
             }
         }

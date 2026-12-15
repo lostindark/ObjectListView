@@ -44,6 +44,9 @@ namespace BrightIdeasSoftware
         private GlassPanelForm scrollBarGlass;
         private bool protectingStateImages;
 
+        private delegate int CompareTileIndices(IntPtr left, IntPtr right, IntPtr context);
+        private static readonly CompareTileIndices TileOrder = (left, right, _) => left.ToInt64().CompareTo(right.ToInt64());
+
         /// <summary>
         /// Override the basic message pump for this control
         /// </summary>
@@ -202,6 +205,16 @@ namespace BrightIdeasSoftware
                         base.WndProc(ref m);
                     }
 
+                    break;
+                case 0x1000 + 162: // LVM_SETTILEVIEWINFO
+                    base.WndProc(ref m);
+                    // Changing tile dimensions leaves existing items at their old positions.
+                    if (this.View == View.Tile && this.AutoArrange && this.Items.Count > 1) {
+                        // LVM_ARRANGE can reorder tiles by proximity. Sorting by current index
+                        // forces a fresh grid in the existing display order.
+                        const int LVM_SORTITEMSEX = 0x1000 + 81;
+                        NativeMethods.SendMessage(m.HWnd, LVM_SORTITEMSEX, 0, Marshal.GetFunctionPointerForDelegate(TileOrder));
+                    }
                     break;
                 case 0x1000 + 18: // LVM_HITTEST:
                     //System.Diagnostics.Debug.WriteLine("LVM_HITTEST");

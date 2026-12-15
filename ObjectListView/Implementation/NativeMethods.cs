@@ -451,7 +451,8 @@ namespace BrightIdeasSoftware
         {
             public NativeMethods.NMHDR hdr;
             public int dwFlags;
-            public string pszText;
+            // Borrowed UTF-16 output buffer. Checking the item index must not decode its contents.
+            public IntPtr pszText;
             public int cchTextMax;
             public int iItem;
             public int iSubItem;

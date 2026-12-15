@@ -21,6 +21,26 @@ namespace BrightIdeasSoftware.Tests {
         private ImageList images;
         private Bitmap image;
 
+        [TestMethod]
+        public void InfoTipNotificationPreservesNativeTextBuffer() {
+            Type notification = typeof(ObjectListViewBase).Assembly.GetType(
+                "BrightIdeasSoftware.NativeMethods+NMLVGETINFOTIP", true);
+            int size = Marshal.SizeOf(notification);
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            IntPtr text = Marshal.StringToHGlobalUni("测试中文");
+            try {
+                Marshal.Copy(new byte[size], 0, buffer, size);
+                Marshal.WriteIntPtr(buffer, (int)Marshal.OffsetOf(notification, "pszText"), text);
+                Marshal.WriteInt32(buffer, (int)Marshal.OffsetOf(notification, "iItem"), 17);
+                object info = Marshal.PtrToStructure(buffer, notification);
+                Assert.AreEqual(text, notification.GetField("pszText").GetValue(info));
+                Assert.AreEqual(17, notification.GetField("iItem").GetValue(info));
+            } finally {
+                Marshal.FreeHGlobal(text);
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
         [TestInitialize]
         public void SetUp() {
             Rectangle screen = Screen.PrimaryScreen.WorkingArea;

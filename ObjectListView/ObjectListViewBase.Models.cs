@@ -655,7 +655,7 @@ namespace BrightIdeasSoftware
             }
         }
 
-        private void InsertApprovedObjects(int index, ICollection snapshot) {
+        internal virtual void InsertApprovedObjects(int index, ICollection snapshot, bool append = false) {
             this.TakeOwnershipOfObjects();
 
             // If we are filtering the list, there is no way to efficiently
@@ -691,6 +691,8 @@ namespace BrightIdeasSoftware
             // Tell the world that the list has changed
             this.SubscribeNotifications(snapshot);
             this.OnItemsChanged(new ItemsChangedEventArgs());
+            if (append)
+                this.Sort();
         }
 
         /// <summary>
@@ -754,21 +756,32 @@ namespace BrightIdeasSoftware
                 return;
             }
 
+            this.MoveObjectsFrom(this, index, modelObjects);
+        }
+
+        internal virtual bool CanTransferObjects => true;
+
+        internal void MoveObjectsFrom(ObjectListViewBase source, int index, ICollection modelObjects, bool append = false) {
+            if (!source.CanTransferObjects || !this.CanTransferObjects)
+                return;
+
             // A move can be sourced from the live collection. Snapshot before either
             // callback, and validate both event payloads before changing any rows.
-            var removing = new ItemsRemovingEventArgs(this.MaterializeModelObjects(modelObjects));
-            this.OnItemsRemoving(removing);
+            var removing = new ItemsRemovingEventArgs(source.MaterializeModelObjects(modelObjects));
+            source.OnItemsRemoving(removing);
             if (removing.Canceled)
                 return;
 
-            ICollection removed = this.MaterializeModelObjects(removing.ObjectsToRemove);
+            ICollection removed = source.MaterializeModelObjects(removing.ObjectsToRemove);
             if (removed.Count == 0)
                 return;
             int displaced = 0;
-            foreach (object model in removed) {
-                int position = model == null ? -1 : this.IndexOf(model);
-                if (position >= 0 && position < index)
-                    displaced++;
+            if (source == this) {
+                foreach (object model in removed) {
+                    int position = model == null ? -1 : this.IndexOf(model);
+                    if (position >= 0 && position < index)
+                        displaced++;
+                }
             }
 
             var adding = new ItemsAddingEventArgs(index - displaced, this.MaterializeModelObjects(removed));
@@ -777,11 +790,24 @@ namespace BrightIdeasSoftware
                 return;
 
             ICollection added = this.MaterializeModelObjects(adding.ObjectsToAdd);
-            if (added.Count == 0)
+            // A shorter insertion would silently delete the rest of the source batch.
+            // Handlers can narrow a move in ItemsRemoving, before its destination is resolved.
+            int count = removed.Cast<object>().Count(model => model != null);
+            if (count == 0 || added.Cast<object>().Count(model => model != null) != count)
                 return;
             this.BeginUpdate();
             try {
-                this.ApplyMove(adding.Index, removed, added);
+                if (source == this) {
+                    this.ApplyMove(adding.Index, removed, added);
+                } else {
+                    this.InsertApprovedObjects(adding.Index, added, append && adding.Index == index);
+                    source.BeginUpdate();
+                    try {
+                        source.RemoveApprovedObjects(removed);
+                    } finally {
+                        source.EndUpdate();
+                    }
+                }
             } finally {
                 this.EndUpdate();
             }
@@ -1133,27 +1159,25 @@ namespace BrightIdeasSoftware
                     return;
                 }
 
-                snapshot = this.MaterializeModelObjects(args.ObjectsToRemove);
-
-                this.TakeOwnershipOfObjects();
-                foreach (object modelObject in snapshot) {
-                    if (modelObject != null) {
-                        this.RemoveStoredModelObject(modelObject);
-                        int i = this.IndexOf(modelObject);
-                        if (i >= 0)
-                        {
-                            this.Items.RemoveAt(i);
-                        }
-                    }
-                }
-                this.PostProcessRows();
-
-                // Tell the world that the list has changed
-                this.UnsubscribeNotifications(snapshot);
-                this.OnItemsChanged(new ItemsChangedEventArgs());
+                this.RemoveApprovedObjects(this.MaterializeModelObjects(args.ObjectsToRemove));
             } finally {
                 this.EndUpdate();
             }
+        }
+
+        internal virtual void RemoveApprovedObjects(ICollection snapshot) {
+            this.TakeOwnershipOfObjects();
+            foreach (object model in snapshot) {
+                if (model == null)
+                    continue;
+                this.RemoveStoredModelObject(model);
+                int index = this.IndexOf(model);
+                if (index >= 0)
+                    this.Items.RemoveAt(index);
+            }
+            this.PostProcessRows();
+            this.UnsubscribeNotifications(snapshot);
+            this.OnItemsChanged(new ItemsChangedEventArgs());
         }
 
         /// <summary>

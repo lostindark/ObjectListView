@@ -1456,24 +1456,31 @@ namespace BrightIdeasSoftware
         /// </summary>
         /// <param name="args"></param>
         public virtual void RearrangeModels(ModelDropEventArgs args) {
+            int index;
+            bool append = false;
             switch (args.DropTargetLocation) {
                 case DropTargetLocation.AboveItem:
                 case DropTargetLocation.LeftOfItem:
-                    this.ListView.MoveObjects(args.DropTargetIndex, args.SourceModels);
+                    index = args.DropTargetIndex;
                     break;
                 case DropTargetLocation.BelowItem:
                 case DropTargetLocation.RightOfItem:
-                    this.ListView.MoveObjects(args.DropTargetIndex + 1, args.SourceModels);
+                    index = args.DropTargetIndex + 1;
                     break;
                 case DropTargetLocation.Background:
-                    this.ListView.AddObjects(args.SourceModels);
+                    index = this.ListView.GetItemCount();
+                    append = true;
                     break;
                 default:
                     return;
             }
 
             if (args.SourceListView != this.ListView) {
-                args.SourceListView.RemoveObjects(args.SourceModels);
+                this.ListView.MoveObjectsFrom(args.SourceListView, index, args.SourceModels, append);
+            } else if (append) {
+                this.ListView.AddObjects(args.SourceModels);
+            } else {
+                this.ListView.MoveObjects(index, args.SourceModels);
             }
 
             // Some views have to be "encouraged" to show the changes

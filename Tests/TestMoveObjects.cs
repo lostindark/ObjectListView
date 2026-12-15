@@ -77,6 +77,56 @@ namespace BrightIdeasSoftware.Tests
         }
 
         [TestMethod]
+        [DataRow(true, false, false)]
+        [DataRow(false, true, false)]
+        [DataRow(false, false, false)]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, true)]
+        [DataRow(false, false, true)]
+        public void ExternalDropChecksBothListsBeforeTransferring(bool cancelRemoval, bool cancelAddition, bool append) {
+            using (ObjectListViewBase target = this.list.VirtualMode
+                ? (ObjectListViewBase)new ObjectListView() : new FastObjectListView())
+            using (var sink = new RearrangingDropSink(true)) {
+                target.View = View.Details;
+                target.ShowGroups = false;
+                target.Columns.Add(new OLVColumn("Name", "Name"));
+                mainForm.Controls.Add(target);
+                target.SetObjects(new[] { PersonDb.All[5] });
+                sink.ListView = target;
+                int removals = 0;
+                int additions = 0;
+                this.list.ItemsRemoving += (_, e) => {
+                    removals++;
+                    e.Canceled = cancelRemoval;
+                };
+                target.ItemsAdding += (_, e) => {
+                    additions++;
+                    e.Canceled = cancelAddition;
+                };
+                var args = new ModelDropEventArgs {
+                    DropTargetIndex = 0,
+                    DropTargetLocation = append ? DropTargetLocation.Background : DropTargetLocation.AboveItem
+                };
+                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceListView)).SetValue(args, this.list);
+                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceModels)).SetValue(args, new[] { Row('B') });
+                sink.RearrangeModels(args);
+
+                bool canceled = cancelRemoval || cancelAddition;
+                Assert.AreEqual(1, removals);
+                Assert.AreEqual(cancelRemoval ? 0 : 1, additions);
+                Assert.AreEqual(canceled ? "ABCDE" : "ACDE", this.StoredOrder());
+                Assert.AreEqual(canceled ? 1 : 2, target.GetItemCount());
+                Assert.AreEqual(canceled ? -1 : append ? 1 : 0, target.IndexOf(Row('B')));
+            }
+        }
+
+        [TestMethod]
+        public void PartialInsertionPayloadDoesNotDeleteRemainingRows() {
+            this.list.ItemsAdding += (_, e) => e.ObjectsToAdd = new[] { Row('B'), null };
+            this.MoveAndAssert(4, "AB", "ABCDE");
+        }
+
+        [TestMethod]
         public void EmptyInsertionPayloadDoesNotDeleteMovedRows() {
             this.list.ItemsAdding += (_, e) => e.ObjectsToAdd = null;
             this.MoveAndAssert(3, "A", "ABCDE");

@@ -206,10 +206,8 @@ namespace BrightIdeasSoftware
         {
         }
 
-        /// <inheritdoc/>
-        public override void MoveObjects(int index, ICollection modelObjects) {
-            // The binding source owns row order, just as it owns insertions and removals.
-        }
+        // The binding source owns row order, insertions and removals.
+        internal override bool CanTransferObjects => false;
 
         #endregion
 

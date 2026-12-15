@@ -580,11 +580,7 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                if (args.Index == end)
-                    this.ChangeSource(() => this.VirtualListDataSource.AddObjects(snapshot));
-                else
-                    this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(args.Index, snapshot));
-                this.SubscribeNotifications(snapshot);
+                this.InsertApprovedObjects(args.Index, snapshot, args.Index == end);
             }
             finally
             {
@@ -675,8 +671,7 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(args.Index, snapshot));
-                this.SubscribeNotifications(snapshot);
+                this.InsertApprovedObjects(args.Index, snapshot);
             }
             finally
             {
@@ -765,12 +760,26 @@ namespace BrightIdeasSoftware
             ICollection snapshot = this.MaterializeModelObjects(args.ObjectsToRemove);
             try {
                 this.BeginUpdate();
-                this.ChangeSource(() => this.VirtualListDataSource.RemoveObjects(snapshot));
-                this.UnsubscribeNotifications(snapshot);
+                this.RemoveApprovedObjects(snapshot);
             }
             finally {
                 this.EndUpdate();
             }
+        }
+
+        internal override bool CanTransferObjects => this.VirtualListDataSource != null;
+
+        internal override void InsertApprovedObjects(int index, ICollection snapshot, bool append = false) {
+            if (append)
+                this.ChangeSource(() => this.VirtualListDataSource.AddObjects(snapshot));
+            else
+                this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(index, snapshot));
+            this.SubscribeNotifications(snapshot);
+        }
+
+        internal override void RemoveApprovedObjects(ICollection snapshot) {
+            this.ChangeSource(() => this.VirtualListDataSource.RemoveObjects(snapshot));
+            this.UnsubscribeNotifications(snapshot);
         }
 
         /// <summary>

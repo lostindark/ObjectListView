@@ -39,6 +39,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace BrightIdeasSoftware
@@ -311,8 +312,50 @@ namespace BrightIdeasSoftware
         }
     }
 
+    // NumericUpDown converts through decimal, losing range and precision for floating-point values.
+    [ToolboxItem(false)]
+    internal sealed class FloatingPointEditor : TextBox, IOlvEditor {
+        private readonly bool singlePrecision;
+        private object original;
+        private string originalText;
+
+        internal FloatingPointEditor(bool singlePrecision) {
+            this.singlePrecision = singlePrecision;
+        }
+
+        object IOlvEditor.Value {
+            get => this.TryRead(out object value) ? value : this.original;
+            set {
+                this.original = value;
+                this.originalText = value is IFormattable number
+                    ? number.ToString("R", CultureInfo.CurrentCulture) : string.Empty;
+                this.Text = this.originalText;
+            }
+        }
+
+        internal bool TryRead(out object value) {
+            // Retain the exact original bits even on older runtimes with limited round-trip formatting.
+            value = this.original;
+            if (this.Text == this.originalText)
+                return true;
+
+            if (this.singlePrecision) {
+                if (!float.TryParse(this.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out float result)
+                    || float.IsInfinity(result))
+                    return false;
+                value = result;
+            } else {
+                if (!double.TryParse(this.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double result)
+                    || double.IsInfinity(result))
+                    return false;
+                value = result;
+            }
+            return true;
+        }
+    }
+
     /// <summary>
-    /// This editor simply shows and edits floating point values.
+    /// Optional numeric spinner for floating point values within a limited range.
     /// </summary>
     /// <remarks>You can intercept the CellEditStarting event if you want
     /// to change the characteristics of the editor. For example, by increasing

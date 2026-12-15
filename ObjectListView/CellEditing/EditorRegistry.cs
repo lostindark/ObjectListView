@@ -74,8 +74,8 @@ namespace BrightIdeasSoftware {
             this.Register(typeof(UInt16), typeof(UintUpDown));
             this.Register(typeof(UInt32), typeof(UintUpDown));
             this.Register(typeof(UInt64), typeof(UintUpDown));
-            this.Register(typeof(Single), typeof(FloatCellEditor));
-            this.Register(typeof(Double), typeof(FloatCellEditor));
+            this.Register(typeof(Single), (_, _, _) => new FloatingPointEditor(singlePrecision: true));
+            this.Register(typeof(Double), (_, _, _) => new FloatingPointEditor(singlePrecision: false));
             this.Register(typeof(DateTime), delegate(Object model, OLVColumn column, Object value) {
                 DateTimePicker c = new DateTimePicker();
                 c.Format = DateTimePickerFormat.Short;

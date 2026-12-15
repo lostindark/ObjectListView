@@ -416,11 +416,7 @@ namespace BrightIdeasSoftware
         /// <param name="sender"></param>
         /// <param name="e"></param>
         protected virtual void CellEditor_Validating(object sender, CancelEventArgs e) {
-            this.CellEditEventArgs.Cancel = false;
-            this.CellEditEventArgs.NewValue = this.GetControlValue(this.cellEditor);
-            this.OnCellEditorValidating(this.CellEditEventArgs);
-
-            if (this.CellEditEventArgs.Cancel) {
+            if (!this.ValidateCellEditor()) {
                 this.CellEditEventArgs.Control.Select();
                 e.Cancel = true;
             } else
@@ -690,11 +686,7 @@ namespace BrightIdeasSoftware
                 return true;
             }
 
-            this.CellEditEventArgs.Cancel = false;
-            this.CellEditEventArgs.NewValue = this.GetControlValue(this.cellEditor);
-            this.OnCellEditorValidating(this.CellEditEventArgs);
-
-            if (this.CellEditEventArgs.Cancel)
+            if (!this.ValidateCellEditor())
             {
                 return false;
             }
@@ -702,6 +694,16 @@ namespace BrightIdeasSoftware
             this.FinishCellEdit(expectingCellEdit);
 
             return true;
+        }
+
+        private bool ValidateCellEditor() {
+            if (this.cellEditor is FloatingPointEditor number && !number.TryRead(out _))
+                return false;
+
+            this.CellEditEventArgs.Cancel = false;
+            this.CellEditEventArgs.NewValue = this.GetControlValue(this.cellEditor);
+            this.OnCellEditorValidating(this.CellEditEventArgs);
+            return !this.CellEditEventArgs.Cancel;
         }
 
         /// <summary>
@@ -723,6 +725,11 @@ namespace BrightIdeasSoftware
         public virtual void FinishCellEdit(bool expectingCellEdit) {
             if (!this.IsCellEditing)
             {
+                return;
+            }
+
+            if (this.cellEditor is FloatingPointEditor number && !number.TryRead(out _)) {
+                this.CancelCellEdit();
                 return;
             }
 

@@ -570,7 +570,8 @@ namespace BrightIdeasSoftware
                 ? fast.ObjectList.Count : this.GetItemCount();
             ItemsAddingEventArgs args = new ItemsAddingEventArgs(end,
                 modelObjects == null ? null : this.MaterializeModelObjects(modelObjects));
-            this.OnItemsAdding(args);
+            if (modelObjects == null || !ReferenceEquals(modelObjects, this.approvedAddition))
+                this.OnItemsAdding(args);
             if (args.Canceled)
             {
                 return;
@@ -661,7 +662,8 @@ namespace BrightIdeasSoftware
             // Give the world a chance to cancel or change the added objects
             ItemsAddingEventArgs args = new ItemsAddingEventArgs(index,
                 modelObjects == null ? null : this.MaterializeModelObjects(modelObjects));
-            this.OnItemsAdding(args);
+            if (modelObjects == null || !ReferenceEquals(modelObjects, this.approvedAddition))
+                this.OnItemsAdding(args);
             if (args.Canceled)
             {
                 return;
@@ -751,7 +753,8 @@ namespace BrightIdeasSoftware
             // Give the world a chance to cancel or change the removed objects
             ItemsRemovingEventArgs args = new ItemsRemovingEventArgs(
                 modelObjects == null ? null : this.MaterializeModelObjects(modelObjects));
-            this.OnItemsRemoving(args);
+            if (modelObjects == null || !ReferenceEquals(modelObjects, this.approvedRemoval))
+                this.OnItemsRemoving(args);
             if (args.Canceled)
             {
                 return;
@@ -767,7 +770,8 @@ namespace BrightIdeasSoftware
             }
         }
 
-        internal override bool CanTransferObjects => this.VirtualListDataSource != null;
+        internal override bool CanTransferObjects => this.VirtualListDataSource != null &&
+            this.VirtualListDataSource.GetType() != typeof(VirtualListVersion1DataSource);
 
         internal override void InsertApprovedObjects(int index, ICollection snapshot, bool append = false) {
             if (append)

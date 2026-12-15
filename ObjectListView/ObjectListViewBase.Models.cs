@@ -643,7 +643,8 @@ namespace BrightIdeasSoftware
             try {
                 // Give the world a chance to cancel or change the added objects
                 ItemsAddingEventArgs args = new ItemsAddingEventArgs(index, snapshot);
-                this.OnItemsAdding(args);
+                if (!ReferenceEquals(modelObjects, this.approvedAddition))
+                    this.OnItemsAdding(args);
                 if (args.Canceled)
                 {
                     return;
@@ -761,6 +762,61 @@ namespace BrightIdeasSoftware
 
         internal virtual bool CanTransferObjects => true;
 
+        // Only the exact batch passed through the public mutation hook has already
+        // raised its cancellable event. Unrelated nested operations still raise theirs.
+        internal ICollection approvedAddition;
+        internal ICollection approvedRemoval;
+
+        private static Dictionary<object, int> BatchCounts(ICollection batch) {
+            var counts = new Dictionary<object, int>();
+            foreach (object model in batch) {
+                if (model == null)
+                    continue;
+                counts.TryGetValue(model, out int count);
+                counts[model] = count + 1;
+            }
+            return counts;
+        }
+
+        // Count only the requested models, including occurrences hidden by filters.
+        private void AdjustCounts(Dictionary<object, int> counts, int delta) {
+            IEnumerable models = this.ModelObjects;
+            if (models == null)
+                return;
+            foreach (object model in models) {
+                if (model != null && counts.TryGetValue(model, out int count))
+                    counts[model] = count + delta;
+            }
+        }
+
+        private void TransferObjects(ObjectListViewBase source, int index, ICollection removed, ICollection added, bool append) {
+            var expected = BatchCounts(added);
+            this.AdjustCounts(expected, 1);
+            ICollection previousAddition = this.approvedAddition;
+            try {
+                this.approvedAddition = added;
+                if (append)
+                    this.AddObjects(added);
+                else
+                    this.InsertObjects(index, added);
+            } finally {
+                this.approvedAddition = previousAddition;
+            }
+
+            // A virtual source or an override may silently ignore all or part of a write.
+            this.AdjustCounts(expected, -1);
+            if (expected.Values.Any(count => count > 0))
+                return;
+
+            ICollection previousRemoval = source.approvedRemoval;
+            try {
+                source.approvedRemoval = removed;
+                source.RemoveObjects(removed);
+            } finally {
+                source.approvedRemoval = previousRemoval;
+            }
+        }
+
         internal void MoveObjectsFrom(ObjectListViewBase source, int index, ICollection modelObjects, bool append = false) {
             if (!source.CanTransferObjects || !this.CanTransferObjects)
                 return;
@@ -773,7 +829,9 @@ namespace BrightIdeasSoftware
                 return;
 
             ICollection removed = source.MaterializeModelObjects(removing.ObjectsToRemove);
-            if (removed.Count == 0)
+            var missing = BatchCounts(removed);
+            source.AdjustCounts(missing, -1);
+            if (missing.Count == 0 || missing.Values.Any(value => value > 0))
                 return;
             int displaced = 0;
             if (source == this) {
@@ -805,13 +863,7 @@ namespace BrightIdeasSoftware
                 if (source == this) {
                     this.ApplyMove(destination, removed, added);
                 } else {
-                    this.InsertApprovedObjects(destination, added, append && adding.Index == index);
-                    source.BeginUpdate();
-                    try {
-                        source.RemoveApprovedObjects(removed);
-                    } finally {
-                        source.EndUpdate();
-                    }
+                    this.TransferObjects(source, destination, removed, added, append && adding.Index == index);
                 }
             } finally {
                 this.EndUpdate();
@@ -854,11 +906,10 @@ namespace BrightIdeasSoftware
                 if (model == null)
                     continue;
 
+                this.RemoveStoredModelObject(model);
                 int position = this.IndexOf(model);
-                if (position >= 0) {
-                    this.RemoveStoredModelObject(model);
+                if (position >= 0)
                     this.Items.RemoveAt(position);
-                }
             }
 
             this.UnsubscribeNotifications(removed);
@@ -1188,7 +1239,8 @@ namespace BrightIdeasSoftware
             try {
                 // Give the world a chance to cancel or change the added objects
                 ItemsRemovingEventArgs args = new ItemsRemovingEventArgs(snapshot);
-                this.OnItemsRemoving(args);
+                if (!ReferenceEquals(modelObjects, this.approvedRemoval))
+                    this.OnItemsRemoving(args);
                 if (args.Canceled)
                 {
                     return;

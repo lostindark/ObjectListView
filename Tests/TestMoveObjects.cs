@@ -121,12 +121,71 @@ namespace BrightIdeasSoftware.Tests
         }
 
         [TestMethod]
+        public void RejectsMissingAndExcessOccurrences() {
+            this.MoveAndAssert(3, "BB", "ABCDE");
+            this.list.MoveObjects(3, new[] { PersonDb.All[5] });
+            Assert.AreEqual("ABCDE", this.StoredOrder());
+            Assert.AreEqual("ABCDE", this.DisplayedOrder());
+        }
+
+        private sealed class ProtectedList : ObjectListView {
+            public bool RemovalRequested { get; private set; }
+            public override void RemoveObjects(System.Collections.IEnumerable models) {
+                this.RemovalRequested = true;
+            }
+        }
+
+        private sealed class IgnoringList : FastObjectListView {
+            public override void AddObjects(System.Collections.IEnumerable models) { }
+            public override void InsertObjects(int index, System.Collections.IEnumerable models) { }
+        }
+
+        private void Drop(ObjectListViewBase source, ObjectListViewBase target, bool append) {
+            using (var sink = new RearrangingDropSink(true) { ListView = target }) {
+                var args = new ModelDropEventArgs {
+                    DropTargetIndex = 0,
+                    DropTargetLocation = append ? DropTargetLocation.Background : DropTargetLocation.AboveItem
+                };
+                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceListView)).SetValue(args, source);
+                typeof(ModelDropEventArgs).GetProperty(nameof(args.SourceModels)).SetValue(args, new[] { Row('B') });
+                sink.RearrangeModels(args);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void IgnoredDropNeverDeletesSource(bool append) {
+            using (var target = new VirtualObjectListView()) {
+                this.Drop(this.list, target, append);
+                Assert.AreEqual("ABCDE", this.StoredOrder());
+            }
+            using (var target = new IgnoringList()) {
+                target.SetObjects(new[] { Row('B') });
+                this.Drop(this.list, target, append);
+                Assert.AreEqual("ABCDE", this.StoredOrder());
+                Assert.AreEqual(1, target.GetItemCount());
+            }
+        }
+
+        [TestMethod]
+        public void DropRespectsSourceRemovalOverride() {
+            using (var source = new ProtectedList()) {
+                source.SetObjects(this.rows);
+                this.Drop(source, this.list, true);
+                Assert.IsTrue(source.RemovalRequested);
+                Assert.AreEqual(5, source.GetItemCount());
+            }
+        }
+
+        [TestMethod]
         public void PartialInsertionPayloadDoesNotDeleteRemainingRows() {
             this.list.ItemsAdding += (_, e) => e.ObjectsToAdd = new[] { Row('B'), null };
             this.MoveAndAssert(4, "AB", "ABCDE");
         }
 
         [TestMethod]
+        [DataRow(0, "B", "ACDE", "BACDE")]
         [DataRow(2, "A", "CADE", "BCADE")]
         [DataRow(4, "A", "CDEA", "BCDEA")]
         [DataRow(2, "E", "ACED", "ABCED")]

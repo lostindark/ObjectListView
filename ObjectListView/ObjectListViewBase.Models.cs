@@ -649,47 +649,48 @@ namespace BrightIdeasSoftware
                     return;
                 }
 
-                snapshot = this.MaterializeModelObjects(args.ObjectsToAdd);
-                index = args.Index;
-
-                this.TakeOwnershipOfObjects();
-
-                // If we are filtering the list, there is no way to efficiently
-                // insert the objects, so just put them into our collection and rebuild.
-                // Sigh -- yet another ListView anomoly. In every view except Details, an item
-                // inserted into the Items collection always appear at the end regardless of
-                // their actual insertion index.
-                if (this.IsFiltering || this.View != View.Details) {
-                    this.InsertStoredModelObjects(index, snapshot, true);
-                    this.BuildList(true);
-                } else {
-                    this.ListViewItemSorter = null;
-                    index = Math.Max(0, Math.Min(index, this.GetItemCount()));
-                    this.InsertStoredModelObjects(index, snapshot, false);
-                    int i = index;
-                    foreach (object modelObject in snapshot) {
-                        if (modelObject != null) {
-                            OLVListItem lvi = new OLVListItem(modelObject);
-                            this.FillInValues(lvi, modelObject);
-                            this.Items.Insert(i, lvi);
-                            i++;
-                        }
-                    }
-
-                    for (i = index; i < this.GetItemCount(); i++) {
-                        OLVListItem lvi = this.GetItem(i);
-                        this.SetSubItemImages(lvi.Index, lvi);
-                    }
-
-                    this.PostProcessRows();
-                }
-
-                // Tell the world that the list has changed
-                this.SubscribeNotifications(snapshot);
-                this.OnItemsChanged(new ItemsChangedEventArgs());
+                this.InsertApprovedObjects(args.Index, this.MaterializeModelObjects(args.ObjectsToAdd));
             } finally {
                 this.EndUpdate();
             }
+        }
+
+        private void InsertApprovedObjects(int index, ICollection snapshot) {
+            this.TakeOwnershipOfObjects();
+
+            // If we are filtering the list, there is no way to efficiently
+            // insert the objects, so just put them into our collection and rebuild.
+            // Sigh -- yet another ListView anomoly. In every view except Details, an item
+            // inserted into the Items collection always appear at the end regardless of
+            // their actual insertion index.
+            if (this.IsFiltering || this.View != View.Details) {
+                this.InsertStoredModelObjects(index, snapshot, true);
+                this.BuildList(true);
+            } else {
+                this.ListViewItemSorter = null;
+                index = Math.Max(0, Math.Min(index, this.GetItemCount()));
+                this.InsertStoredModelObjects(index, snapshot, false);
+                int i = index;
+                foreach (object modelObject in snapshot) {
+                    if (modelObject != null) {
+                        OLVListItem lvi = new OLVListItem(modelObject);
+                        this.FillInValues(lvi, modelObject);
+                        this.Items.Insert(i, lvi);
+                        i++;
+                    }
+                }
+
+                for (i = index; i < this.GetItemCount(); i++) {
+                    OLVListItem lvi = this.GetItem(i);
+                    this.SetSubItemImages(lvi.Index, lvi);
+                }
+
+                this.PostProcessRows();
+            }
+
+            // Tell the world that the list has changed
+            this.SubscribeNotifications(snapshot);
+            this.OnItemsChanged(new ItemsChangedEventArgs());
         }
 
         /// <summary>
@@ -748,43 +749,59 @@ namespace BrightIdeasSoftware
         /// <param name="index"></param>
         /// <param name="modelObjects"></param>
         public virtual void MoveObjects(int index, ICollection modelObjects) {
-            ICollection snapshot = this.MaterializeModelObjects(modelObjects);
-
-            // We are going to remove all the given objects from our list
-            // and then insert them at the given location
-            this.TakeOwnershipOfObjects();
-
-            List<int> indicesToRemove = new List<int>();
-            int displacedObjectCount = 0;
-            foreach (object modelObject in snapshot) {
-                if (modelObject != null) {
-                    int i = this.IndexOf(modelObject);
-                    if (i >= 0) {
-                        indicesToRemove.Add(i);
-                        this.RemoveStoredModelObject(modelObject);
-                        // Compare against the original target; displayed items are removed after this loop.
-                        if (i < index)
-                        {
-                            displacedObjectCount++;
-                        }
-                    }
-                }
+            if (this.InvokeRequired) {
+                this.Invoke((MethodInvoker)delegate { this.MoveObjects(index, modelObjects); });
+                return;
             }
-            index -= displacedObjectCount;
 
-            // Remove the objects in reverse order so earlier
-            // deletes don't change the index of later ones
-            indicesToRemove.Sort();
-            indicesToRemove.Reverse();
+            // A move can be sourced from the live collection. Snapshot before either
+            // callback, and validate both event payloads before changing any rows.
+            var removing = new ItemsRemovingEventArgs(this.MaterializeModelObjects(modelObjects));
+            this.OnItemsRemoving(removing);
+            if (removing.Canceled)
+                return;
+
+            ICollection removed = this.MaterializeModelObjects(removing.ObjectsToRemove);
+            if (removed.Count == 0)
+                return;
+            int displaced = 0;
+            foreach (object model in removed) {
+                int position = model == null ? -1 : this.IndexOf(model);
+                if (position >= 0 && position < index)
+                    displaced++;
+            }
+
+            var adding = new ItemsAddingEventArgs(index - displaced, this.MaterializeModelObjects(removed));
+            this.OnItemsAdding(adding);
+            if (adding.Canceled)
+                return;
+
+            ICollection added = this.MaterializeModelObjects(adding.ObjectsToAdd);
+            if (added.Count == 0)
+                return;
+            this.BeginUpdate();
             try {
-                this.BeginUpdate();
-                foreach (int i in indicesToRemove) {
-                    this.Items.RemoveAt(i);
-                }
-                this.InsertObjects(index, snapshot);
+                this.ApplyMove(adding.Index, removed, added);
             } finally {
                 this.EndUpdate();
             }
+        }
+
+        internal virtual void ApplyMove(int index, ICollection removed, ICollection added) {
+            this.TakeOwnershipOfObjects();
+            foreach (object model in removed) {
+                if (model == null)
+                    continue;
+
+                int position = this.IndexOf(model);
+                if (position >= 0) {
+                    this.RemoveStoredModelObject(model);
+                    this.Items.RemoveAt(position);
+                }
+            }
+
+            this.UnsubscribeNotifications(removed);
+            this.InsertApprovedObjects(index, added);
         }
 
         /// <summary>

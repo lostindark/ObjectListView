@@ -93,38 +93,17 @@ namespace BrightIdeasSoftware
             return ((FastObjectListDataSource<T>)this.VirtualListDataSource).ObjectList.AsReadOnly();
         }
 
-        /// <summary>
-        /// Move the given collection of objects to the given index.
-        /// </summary>
-        /// <remarks>This operation only makes sense on non-grouped ObjectListViews.</remarks>
-        /// <param name="index"></param>
-        /// <param name="modelObjects"></param>
-        public override void MoveObjects(int index, ICollection modelObjects) {
-            if (this.InvokeRequired) {
-                this.Invoke((MethodInvoker)delegate() { this.MoveObjects(index, modelObjects); });
+        internal override void ApplyMove(int index, ICollection removed, ICollection added) {
+            var source = this.VirtualListDataSource;
+            if (source == null)
                 return;
-            }
-
-            // If any object that is going to be moved is before the point where the insertion 
-            // will occur, then we have to reduce the location of our insertion point
-            int displacedObjectCount = 0;
-            foreach (object modelObject in modelObjects) {
-                int i = this.IndexOf(modelObject);
-                if (i >= 0 && i < index)
-                {
-                    displacedObjectCount++;
-                }
-            }
-            index -= displacedObjectCount;
-
-            this.BeginUpdate();
-            try {
-                this.RemoveObjects(modelObjects);
-                this.InsertObjects(index, modelObjects);
-            }
-            finally {
-                this.EndUpdate();
-            }
+            this.ChangeSource(() => {
+                source.RemoveObjects(removed);
+                int end = source is FastObjectListDataSource<T> fast ? fast.ObjectList.Count : source.GetObjectCount();
+                source.InsertObjects(Math.Max(0, Math.Min(index, end)), added);
+            });
+            this.UnsubscribeNotifications(removed);
+            this.SubscribeNotifications(added);
         }
 
         /// <summary>

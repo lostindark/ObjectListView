@@ -54,6 +54,55 @@ namespace BrightIdeasSoftware.Tests
         }
 
         [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void CancelingEitherMoveEventLeavesRowsAndSelectionIntact(bool cancelRemoval) {
+            int removals = 0;
+            int additions = 0;
+            this.list.SelectedModelObject = Row('B');
+            this.list.ItemsRemoving += (_, e) => {
+                removals++;
+                e.Canceled = cancelRemoval;
+            };
+            this.list.ItemsAdding += (_, e) => {
+                additions++;
+                Assert.AreEqual(2, e.Index);
+                Assert.AreEqual("ABCDE", this.DisplayedOrder());
+                e.Canceled = !cancelRemoval;
+            };
+            this.MoveAndAssert(4, "AB", "ABCDE");
+            Assert.AreEqual(1, removals);
+            Assert.AreEqual(cancelRemoval ? 0 : 1, additions);
+            Assert.AreSame(Row('B'), this.list.SelectedModelObject);
+        }
+
+        [TestMethod]
+        public void EmptyInsertionPayloadDoesNotDeleteMovedRows() {
+            this.list.ItemsAdding += (_, e) => e.ObjectsToAdd = null;
+            this.MoveAndAssert(3, "A", "ABCDE");
+        }
+
+        [TestMethod]
+        public void MoveSnapshotsLiveSourceBeforeRemoval() {
+            this.list.MoveObjects(5, (System.Collections.ICollection)this.list.ModelObjects);
+            Assert.AreEqual("ABCDE", this.StoredOrder());
+            Assert.AreEqual("ABCDE", this.DisplayedOrder());
+        }
+
+        [TestMethod]
+        public void MoveUsesApprovedBatchAndAdjustedDestinationOnce() {
+            int additions = 0;
+            this.list.ItemsRemoving += (_, e) => e.ObjectsToRemove = new[] { Row('B') };
+            this.list.ItemsAdding += (_, e) => {
+                additions++;
+                Assert.AreEqual(3, e.Index);
+                e.Index = 0;
+            };
+            this.MoveAndAssert(4, "AB", "BACDE");
+            Assert.AreEqual(1, additions);
+        }
+
+        [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void InsertionReportsAndHonorsEventIndex(bool append) {
@@ -124,6 +173,14 @@ namespace BrightIdeasSoftware.Tests
     [STATestClass]
     public class TestFastOlvMoveObjects : MoveObjectsFixture
     {
+        [TestMethod]
+        public void MoveRetainsSelectedFastModels() {
+            var list = mainForm.fastObjectListView1;
+            list.SelectedObjects = new object[] { PersonDb.All[0], PersonDb.All[2] };
+            list.MoveObjects(4, new[] { PersonDb.All[0] });
+            CollectionAssert.AreEqual(new[] { PersonDb.All[2], PersonDb.All[0] }, list.SelectedModelObjects);
+        }
+
         protected override ObjectListViewBase CreateList() {
             return mainForm.fastObjectListView1;
         }

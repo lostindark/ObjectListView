@@ -642,7 +642,7 @@ namespace BrightIdeasSoftware
             this.BeginUpdate();
             try {
                 // Give the world a chance to cancel or change the added objects
-                ItemsAddingEventArgs args = new ItemsAddingEventArgs(snapshot);
+                ItemsAddingEventArgs args = new ItemsAddingEventArgs(index, snapshot);
                 this.OnItemsAdding(args);
                 if (args.Canceled)
                 {
@@ -650,6 +650,7 @@ namespace BrightIdeasSoftware
                 }
 
                 snapshot = this.MaterializeModelObjects(args.ObjectsToAdd);
+                index = args.Index;
 
                 this.TakeOwnershipOfObjects();
 

@@ -149,6 +149,7 @@ namespace BrightIdeasSoftware
         /// <param name="modelObjects"></param>
         public override void InsertObjects(int index, IEnumerable modelObjects) {
             List<T> snapshot = TypedObjectListView<T>.CreateModelList(modelObjects);
+            snapshot.RemoveAll(model => model == null);
             this.fullObjectList.InsertRange(index, snapshot);
             this.FilterObjects();
             this.RebuildIndexMap();

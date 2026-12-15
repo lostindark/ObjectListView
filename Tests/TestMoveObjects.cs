@@ -54,6 +54,27 @@ namespace BrightIdeasSoftware.Tests
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void InsertionReportsAndHonorsEventIndex(bool append) {
+            int calls = 0;
+            this.list.ItemsAdding += (_, args) => {
+                calls++;
+                Assert.AreEqual(append ? 5 : 2, args.Index);
+                args.Index = 1;
+            };
+            Person[] batch = { null, PersonDb.All[5], null };
+            if (append)
+                this.list.AddObjects(batch);
+            else
+                this.list.InsertObjects(2, batch);
+            Assert.AreEqual(1, calls);
+            Assert.AreEqual("A?BCDE", this.StoredOrder());
+            Assert.AreEqual("A?BCDE", this.DisplayedOrder());
+            Assert.AreEqual(1, this.list.IndexOf(batch[1]));
+        }
+
+        [TestMethod]
         [DataRow(0, "A")]
         [DataRow(1, "B")]
         [DataRow(2, "C")]

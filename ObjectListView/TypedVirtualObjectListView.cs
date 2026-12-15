@@ -566,7 +566,9 @@ namespace BrightIdeasSoftware
             }
 
             // Give the world a chance to cancel or change the added objects
-            ItemsAddingEventArgs args = new ItemsAddingEventArgs(
+            int end = this.VirtualListDataSource is FastObjectListDataSource<T> fast
+                ? fast.ObjectList.Count : this.GetItemCount();
+            ItemsAddingEventArgs args = new ItemsAddingEventArgs(end,
                 modelObjects == null ? null : this.MaterializeModelObjects(modelObjects));
             this.OnItemsAdding(args);
             if (args.Canceled)
@@ -578,7 +580,10 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                this.ChangeSource(() => this.VirtualListDataSource.AddObjects(snapshot));
+                if (args.Index == end)
+                    this.ChangeSource(() => this.VirtualListDataSource.AddObjects(snapshot));
+                else
+                    this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(args.Index, snapshot));
                 this.SubscribeNotifications(snapshot);
             }
             finally
@@ -670,7 +675,7 @@ namespace BrightIdeasSoftware
             try
             {
                 this.BeginUpdate();
-                this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(index, snapshot));
+                this.ChangeSource(() => this.VirtualListDataSource.InsertObjects(args.Index, snapshot));
                 this.SubscribeNotifications(snapshot);
             }
             finally

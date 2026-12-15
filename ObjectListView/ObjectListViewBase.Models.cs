@@ -545,7 +545,10 @@ namespace BrightIdeasSoftware
                 return itemIndex;
             }
 
-            // TODO: This could be optimized
+            if (this.refreshDisplayOrder != null && this.refreshDisplayOrderVersion == this.ModelRowsVersion &&
+                itemIndex >= 0 && itemIndex < this.refreshDisplayOrder.Length)
+                return this.refreshDisplayOrder[itemIndex];
+
             int i = 0;
             if (this.GetDefaultGroupItemCount() > 0) {
                 foreach (OLVListItem item in this.GetDefaultGroupItems()) {
@@ -1723,10 +1726,48 @@ namespace BrightIdeasSoftware
         /// </summary>
         /// <remarks>This method does not resort or regroup the view.</remarks>
         public virtual void RefreshSelectedObjects() {
-            foreach (ListViewItem lvi in this.SelectedItems)
-            {
-                this.RefreshItem((OLVListItem)lvi);
+            // Keep the virtual RefreshItem and display-order hooks, but avoid walking every
+            // group for each selected row. Formatting callbacks can trigger nested refreshes.
+            int[] previousOrder = this.refreshDisplayOrder;
+            int previousVersion = this.refreshDisplayOrderVersion;
+            try {
+                if (this.ShowGroups && this.Groups.Count > 0 && this.SelectedItems.Count > 1) {
+                    this.refreshDisplayOrder = this.BuildRefreshDisplayOrder();
+                    this.refreshDisplayOrderVersion = this.ModelRowsVersion;
+                }
+
+                foreach (OLVListItem item in this.SelectedItems)
+                    this.RefreshItem(item);
+            } finally {
+                this.refreshDisplayOrder = previousOrder;
+                this.refreshDisplayOrderVersion = previousVersion;
             }
+        }
+
+        private int[] refreshDisplayOrder;
+        private int refreshDisplayOrderVersion;
+
+        private int[] BuildRefreshDisplayOrder() {
+            int[] order = new int[this.Items.Count];
+            int defaultCount = this.GetDefaultGroupItemCount();
+            int position = defaultCount;
+            foreach (ListViewGroup group in this.Groups) {
+                foreach (ListViewItem item in group.Items) {
+                    int index = item.Index;
+                    if (index >= 0 && index < order.Length)
+                        order[index] = position++;
+                }
+            }
+
+            // Ungrouped items precede explicit groups in their original item order.
+            if (defaultCount > 0) {
+                int next = 0;
+                for (int i = 0; i < order.Length; i++) {
+                    if (order[i] == 0)
+                        order[i] = next++;
+                }
+            }
+            return order;
         }
 
         /// <summary>

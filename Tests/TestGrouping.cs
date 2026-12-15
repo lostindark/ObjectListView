@@ -9,6 +9,37 @@ namespace BrightIdeasSoftware.Tests {
     [STATestClass]
     public class TestGrouping : WinFormsTestFixture {
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RefreshSelectedRowsUsesGroupedDisplayOrderOnlyForCurrentBatch(bool includeDefaultGroup) {
+            using (var list = this.CreateList(false)) {
+                var column = list.GetColumn(1);
+                list.Grouping = GroupingConfiguration.Fixed(column, SortOrder.Ascending);
+                if (includeDefaultGroup)
+                    list.AboutToCreateGroups += (_, args) => args.Groups.RemoveAt(0);
+                list.BuildGroups();
+                list.SelectAll();
+                var expected = list.Rows.ToArray();
+                var formatted = new Dictionary<Row, int>();
+                list.FormatRow += (_, args) => formatted[(Row)args.Model] = args.DisplayIndex;
+                list.RefreshSelectedObjects();
+
+                Assert.AreEqual(expected.Length, formatted.Count);
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.AreEqual(i, formatted[expected[i]]);
+
+                list.SelectedObjects = new[] { expected[0], expected[2] };
+                formatted.Clear();
+                list.RefreshSelectedObjects();
+                Assert.AreEqual(2, formatted.Count);
+                Assert.AreEqual(0, formatted[expected[0]]);
+                Assert.AreEqual(2, formatted[expected[2]]);
+                list.Items[0].Group = null;
+                Assert.AreEqual(0, list.GetDisplayOrderOfItemIndex(0));
+            }
+        }
+
+        [TestMethod]
         public void FastGroupsPreserveIndicesForEqualAndRepeatedModels() {
             using (var list = new TypedFastObjectListView<EqualRow> { View = View.Details, ShowGroups = false }) {
                 var column = new OLVColumn("Group", "") { AspectGetter = x => ((EqualRow)x).Group };

@@ -110,6 +110,37 @@ namespace BrightIdeasSoftware.Tests {
             }
         }
 
+        private sealed class HoverTree : TreeListView {
+            public void Hover(HitTestLocation location, HitTestLocationEx flags) {
+                OLVListItem item = this.GetItem(0);
+                this.UpdateHotItem(new OlvListViewHitTestInfo(item, item.GetSubItem(0), (int)flags, null, 0) {
+                    HitTestLocation = location
+                });
+                this.Update();
+            }
+        }
+
+        [TestMethod]
+        public void TreeHyperlinkKeepsCursorAcrossNativeHitRegions() {
+            using (HoverTree tree = new HoverTree()) {
+                ConfigureList(tree, false);
+                tree.UseHyperlinks = true;
+                tree.GetColumn(0).Hyperlink = true;
+                tree.IsHyperlink += (sender, e) => e.Url = "https://example.org/";
+                Show(tree);
+                tree.Roots = Rows;
+                tree.Hover(HitTestLocation.Text, HitTestLocationEx.LVHT_ONITEMICON);
+                Assert.AreEqual(Cursors.Hand, tree.Cursor);
+                int changes = 0;
+                tree.CursorChanged += (sender, e) => changes++;
+                tree.Hover(HitTestLocation.Text, HitTestLocationEx.LVHT_ONITEMLABEL);
+                Assert.AreEqual(HitTestLocationEx.LVHT_ONITEMLABEL, tree.HotCellHitLocationEx);
+                Assert.AreEqual(0, changes);
+                tree.Hover(HitTestLocation.InCell, HitTestLocationEx.LVHT_ONITEMLABEL);
+                Assert.AreEqual(Cursors.Default, tree.Cursor);
+            }
+        }
+
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]

@@ -95,11 +95,11 @@ namespace BrightIdeasSoftware
                 newHotColumn = 0;
             }
 
-            if (this.HotRowIndex == newHotRow &&
+            bool sameTarget = this.HotRowIndex == newHotRow &&
                 this.HotColumnIndex == newHotColumn &&
                 this.HotCellHitLocation == newHotCellHitLocation &&
-                this.HotCellHitLocationEx == newHotCellHitLocationEx &&
-                this.HotGroup == newHotGroup) {
+                this.HotGroup == newHotGroup;
+            if (sameTarget && this.HotCellHitLocationEx == newHotCellHitLocationEx) {
                 return;
             }
 
@@ -124,8 +124,9 @@ namespace BrightIdeasSoftware
             this.HotCellHitLocationEx = newHotCellHitLocationEx;
             this.HotGroup = newHotGroup;
 
-            // If the event handler handled it complete, don't do anything else
-            if (args.Handled)
+            // Native icon and label regions can both lie inside one rendered link.
+            // Keep reporting the native flags without resetting the cursor and style.
+            if (args.Handled || (sameTarget && this.UseHyperlinks && newHotCellHitLocation == HitTestLocation.Text))
             {
                 return;
             }

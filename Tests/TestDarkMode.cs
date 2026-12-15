@@ -14,6 +14,60 @@ namespace BrightIdeasSoftware.Tests
     public class TestDarkMode : ThemeTestFixture
     {
         [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void CustomGroupCaptionsSupportStylesAndOwnerDrawing(bool fast, bool dark) {
+            Application.EnableVisualStyles();
+            ObjectListViewTheme.ColorMode = dark ? ObjectListViewColorMode.Dark : ObjectListViewColorMode.Light;
+            using (var form = new Form { ClientSize = new Size(400, 260), Opacity = 0, ShowInTaskbar = false })
+            using (ObjectListViewBase list = fast ? (ObjectListViewBase)new FastObjectListView() : new ObjectListView())
+            using (var bitmap = new Bitmap(400, 260)) {
+                list.View = View.Details;
+                list.ShowGroups = false;
+                list.Dock = DockStyle.Fill;
+                var column = new OLVColumn("Class", "Name") { Width = 350 };
+                list.Columns.Add(column);
+                list.AllColumns.Add(column);
+                form.Controls.Add(list);
+                form.Show();
+                list.SetObjects(new[] { new { Name = "Group A" }, new { Name = "Group B" } });
+                list.ShowGroups = true;
+                list.Grouping = GroupingConfiguration.Fixed(column, SortOrder.Ascending);
+                list.BuildGroups();
+                Application.DoEvents();
+                var first = list.OLVGroups[0];
+                var second = list.OLVGroups[1];
+                string original = first.Header;
+                Rectangle label = GetGroupLabelBounds(list, first.GroupId);
+                Rectangle secondLabel = GetGroupLabelBounds(list, second.GroupId);
+                EventHandler<DrawGroupHeaderEventArgs> handler = (_, e) => {
+                    if (e.Group == first) {
+                        e.BackColor = Color.Magenta;
+                        e.ForeColor = Color.Navy;
+                        e.Text = "X";
+                        e.SeparatorColor = Color.Lime;
+                    } else {
+                        e.Graphics.FillRectangle(Brushes.Cyan, e.Bounds);
+                        e.Handled = true;
+                    }
+                };
+                list.DrawGroupHeader += handler;
+                list.DrawToBitmap(bitmap, list.ClientRectangle);
+                Assert.IsTrue(ContainsColor(bitmap, Color.Magenta, label));
+                Assert.IsTrue(ContainsColor(bitmap, Color.Cyan, secondLabel));
+                Assert.IsTrue(ContainsColor(bitmap, Color.Lime));
+                Assert.AreEqual(original, first.Header);
+                Assert.AreEqual(label, GetGroupLabelBounds(list, first.GroupId));
+                list.DrawGroupHeader -= handler;
+                list.DrawToBitmap(bitmap, list.ClientRectangle);
+                Assert.IsFalse(ContainsColor(bitmap, Color.Magenta, label));
+                Assert.IsFalse(ContainsColor(bitmap, Color.Cyan, secondLabel));
+            }
+        }
+
+        [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void Test_GroupHeaderSeparator_KeepsTheNativeLightLayoutInDarkMode(bool rtl) {

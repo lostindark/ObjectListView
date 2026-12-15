@@ -475,7 +475,16 @@ namespace BrightIdeasSoftware
             }
         }
 
-        private void DrawDarkGroupHeader(NativeMethods.NMLVCUSTOMDRAW draw) {
+        /// <summary>
+        /// Customize a native group caption after Windows draws it. Change the style
+        /// or paint within Bounds and set Handled. High contrast uses system rendering.
+        /// </summary>
+        [Category("Appearance")]
+        public event EventHandler<DrawGroupHeaderEventArgs> DrawGroupHeader;
+
+        private void PaintGroupHeader(NativeMethods.NMLVCUSTOMDRAW draw) {
+            if (this.OLVGroups == null)
+                return;
             foreach (OLVGroup group in this.OLVGroups) {
                 if (group.GroupId != draw.nmcd.dwItemSpec.ToInt64())
                 {
@@ -499,8 +508,7 @@ namespace BrightIdeasSoftware
                     // The native theme ignores group foreground colors. Repaint only the label,
                     // preserving native padding, collapse controls, focus cues, and hit testing.
                     using (Graphics graphics = Graphics.FromHdc(draw.nmcd.hdc))
-                    using (Font font = Font.FromHdc(draw.nmcd.hdc))
-                    using (Pen separator = new Pen(ObjectListViewTheme.Current.GroupHeaderSeparatorColor)) {
+                    using (Font font = Font.FromHdc(draw.nmcd.hdc)) {
                         bool explicitForeground = TypeDescriptor.GetProperties(this)[nameof(this.ForeColor)].ShouldSerializeValue(this);
                         Color foreground = ObjectListViewTheme.IsDarkMode && !this.Enabled
                             ? ObjectListViewTheme.Current.GrayTextColor
@@ -510,7 +518,23 @@ namespace BrightIdeasSoftware
                             int affordance = group.Collapsible ? draw.rcText.bottom - draw.rcText.top : 0;
                             caption.Width = Math.Max(caption.Width, draw.rcText.right - affordance - caption.Left);
                         }
-                        using (Brush background = new SolidBrush(this.BackColor))
+                        var args = new DrawGroupHeaderEventArgs(group, graphics, caption, bounds, foreground, this.BackColor);
+                        if (this.DrawGroupHeader != null && !SystemInformation.HighContrast) {
+                            var state = graphics.Save();
+                            try {
+                                graphics.IntersectClip(caption);
+                                this.DrawGroupHeader(this, args);
+                            } finally {
+                                graphics.Restore(state);
+                            }
+                            if (args.Handled)
+                                return;
+                            if (args.Text != group.Header && this.RightToLeft != RightToLeft.Yes) {
+                                int width = TextRenderer.MeasureText(graphics, args.Text ?? string.Empty, font, caption.Size, flags).Width;
+                                bounds.Width = Math.Min(width, caption.Width);
+                            }
+                        }
+                        using (Brush background = new SolidBrush(args.BackColor))
                         {
                             graphics.FillRectangle(background, caption);
                         }
@@ -522,10 +546,11 @@ namespace BrightIdeasSoftware
                             if (start < end)
                             {
                                 int middle = bounds.Top + (bounds.Height + 1) / 2;
-                                graphics.DrawLine(separator, start, middle, end, middle);
+                                using (var separator = new Pen(args.SeparatorColor))
+                                    graphics.DrawLine(separator, start, middle, end, middle);
                             }
                         }
-                        TextRenderer.DrawText(graphics, group.Header, font, bounds, foreground, flags);
+                        TextRenderer.DrawText(graphics, args.Text ?? string.Empty, font, bounds, args.ForeColor, flags);
                     }
                 }
                 return;
@@ -574,12 +599,12 @@ namespace BrightIdeasSoftware
             // Group captions also paint through WM_PRINT, outside the row-paint guards below.
             if (nmcustomdraw.dwItemType == 1) {
                 if (ObjectListViewTheme.IsDarkMode || (!SystemInformation.HighContrast
-                    && ObjectListViewTheme.HasGroupHeaderColorOverrides)) {
+                    && (ObjectListViewTheme.HasGroupHeaderColorOverrides || this.DrawGroupHeader != null))) {
                     int stage = nmcustomdraw.nmcd.dwDrawStage & 0xFFFF;
                     if (stage == CDDS_PREPAINT) {
                         m.Result = (IntPtr)CDRF_NOTIFYPOSTPAINT;
                     } else if (stage == CDDS_POSTPAINT) {
-                        this.DrawDarkGroupHeader(nmcustomdraw);
+                        this.PaintGroupHeader(nmcustomdraw);
                     }
                 }
                 return true;

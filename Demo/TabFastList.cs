@@ -36,6 +36,14 @@ namespace ObjectListViewDemo
             SetupControls();
             SetupColumns();
 
+            // Enable groups and sort a column to see a count in each virtual group caption.
+            this.olvFast.DrawGroupHeader += (_, e) => {
+                var colors = ObjectListViewTheme.Current;
+                e.BackColor = colors.InformationBackColor;
+                e.ForeColor = colors.InformationTextColor;
+                e.SeparatorColor = colors.InformationTextColor;
+                e.Text = $"[{e.Group.VirtualItemCount:N0}] {e.Group.Header}";
+            };
             this.olvFast.SetObjects(Coordinator.PersonList);
         }
 

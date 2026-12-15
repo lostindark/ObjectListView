@@ -153,6 +153,18 @@ So, as of v2.3, virtual lists can show groups. `FastObjectListViews` support gro
 
 ## Group formatting
 
+In **Fast List**, enable **Groups** and sort by name to see virtual group counts and themed captions. The same event works with regular groups.
+
+```csharp
+listView.DrawGroupHeader += (_, e) => {
+    e.BackColor = Color.SteelBlue;
+    e.ForeColor = Color.White;
+    e.SeparatorColor = Color.LightBlue;
+};
+```
+
+Set `e.Text` to change the caption for one paint pass. For custom drawing, paint the background and content using `e.Graphics` inside `e.Bounds`, then set `e.Handled = true`. The event runs after native drawing and leaves task links and collapse controls to Windows. The available space depends on the native layout. High contrast keeps system rendering.
+
 Under Vista and later, groups can now have icons, sub titles, footers and tasks.
 
 ![group formatting](images/group-formatting.png)

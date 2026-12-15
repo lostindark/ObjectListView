@@ -64,8 +64,46 @@ namespace BrightIdeasSoftware.Tests
     }
 
     [STATestClass]
-    public class TestPrinterRows
+    public class TestPrinterRows : WinFormsTestFixture
     {
+        private static readonly string[] GroupRows = { "B", "A", "C" };
+
+        private sealed class GroupPrinter : ListViewPrinter {
+            public void CheckRows(ObjectListViewBase list, string expected, int firstHeader) {
+                this.ListView = list;
+                this.OnBeginPrint(new System.Drawing.Printing.PrintEventArgs());
+                Assert.IsTrue(this.IsShowingGroups);
+                Assert.AreEqual(expected.Length, this.GetRowCount(list));
+                for (int i = 0; i < expected.Length; i++) {
+                    Assert.AreEqual(expected[i].ToString(), this.GetRow(list, i).Text);
+                    Assert.AreEqual(i - firstHeader, this.GetGroupAtPosition(i));
+                }
+            }
+        }
+
+        [TestMethod]
+        [DataRow(false, true, "ABC", 1)]
+        [DataRow(true, false, "ABC", 0)]
+        [DataRow(true, true, "BC", 0)]
+        public void GroupedPrinterFollowsDisplayRows(bool fast, bool omitFirst, string expected, int firstHeader) {
+            using (ObjectListViewBase list = fast ? (ObjectListViewBase)new FastObjectListView() : new ObjectListView())
+            using (var printer = new GroupPrinter()) {
+                list.View = View.Details;
+                list.ShowGroups = false;
+                var column = new OLVColumn("Name", "") { AspectGetter = model => model };
+                list.AllColumns.Add(column);
+                list.Columns.Add(column);
+                mainForm.Controls.Add(list);
+                list.SetObjects(GroupRows);
+                list.ShowGroups = true;
+                list.Grouping = GroupingConfiguration.Fixed(column, SortOrder.Ascending);
+                if (omitFirst)
+                    list.AboutToCreateGroups += (_, args) => args.Groups.RemoveAt(0);
+                list.BuildGroups();
+                printer.CheckRows(list, expected, firstHeader);
+            }
+        }
+
         private sealed class RowAccessPrinter : ListViewPrinterBase
         {
             public ListViewItem ReadRow(ListView list, int index) {

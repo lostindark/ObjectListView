@@ -256,7 +256,8 @@ namespace BrightIdeasSoftware
         public bool IsShowingGroups
         {
             get {
-                return (this.ListView != null && this.ListView.ShowGroups && !this.IsPrintSelectionOnly && this.ListView.Groups.Count > 0);
+                return this.ListView != null && this.ListView.ShowGroups && !this.IsPrintSelectionOnly &&
+                    (this.ListView.VirtualMode ? this.VirtualGroups?.Count > 0 : this.ListView.Groups.Count > 0);
             }
         }
 
@@ -529,7 +530,7 @@ namespace BrightIdeasSoftware
             else
                 if (lv.VirtualMode)
                 {
-                    return lv.VirtualListSize;
+                    return this.IsShowingGroups && lv == this.ListView ? this.virtualGroupRowCount : lv.VirtualListSize;
                 }
                 else
                 {
@@ -568,6 +569,11 @@ namespace BrightIdeasSoftware
                     return lv.Items[n];
                 }
             }
+
+            if (lv.VirtualMode)
+                return ((ObjectListViewBase)lv).GetNthItemInDisplayOrder(n);
+            if (n < this.defaultGroupItems.Count)
+                return lv.Items[this.defaultGroupItems[n]];
 
             // If we are showing groups, things are more complicated. The n'th
             // row of the report doesn't directly correspond to existing list.
@@ -644,7 +650,8 @@ namespace BrightIdeasSoftware
         /// <returns>The group index</returns>
         protected int GetGroupAtPosition(int n)
         {
-            return this.groupStartPositions.IndexOf(n);
+            // An empty group shares its offset with the following group.
+            return this.groupStartPositions.LastIndexOf(n);
         }
 
         #endregion
@@ -795,13 +802,31 @@ namespace BrightIdeasSoftware
                 }
             }
 
-            // If the listview is grouped, build an array to holds the start
-            // position of each group. The way to understand this array is that
-            // the index of the first member of group n is found at groupStartPositions[n].
-            int itemCount = 0;
-            foreach (ListViewGroup lvg in this.ListView.Groups) {
+            this.defaultGroupItems.Clear();
+            this.virtualGroupRowCount = 0;
+            if (!this.IsShowingGroups)
+                return;
+
+            if (this.ListView.VirtualMode) {
+                foreach (OLVGroup group in this.VirtualGroups) {
+                    this.groupStartPositions.Add(this.virtualGroupRowCount);
+                    this.virtualGroupRowCount += group.VirtualItemCount;
+                }
+                return;
+            }
+
+            // WinForms displays unassigned rows before all explicit groups.
+            var groups = new HashSet<ListViewGroup>();
+            foreach (ListViewGroup group in this.ListView.Groups)
+                groups.Add(group);
+            foreach (ListViewItem item in this.ListView.Items) {
+                if (!groups.Contains(item.Group))
+                    this.defaultGroupItems.Add(item.Index);
+            }
+            int itemCount = this.defaultGroupItems.Count;
+            foreach (ListViewGroup group in this.ListView.Groups) {
                 this.groupStartPositions.Add(itemCount);
-                itemCount += lvg.Items.Count;
+                itemCount += group.Items.Count;
             }
         }
 
@@ -1074,11 +1099,14 @@ namespace BrightIdeasSoftware
         /// <param name="groupIndex">The index of the group header to be printed</param>
         protected void PrintGroupHeader(Graphics g, ListView lv, int groupIndex)
         {
-            ListViewGroup lvg = lv.Groups[groupIndex];
+            OLVGroup virtualGroup = lv.VirtualMode ? this.VirtualGroups[groupIndex] : null;
             BlockFormat fmt = this.GroupHeaderFormat;
             float height = fmt.CalculateHeight(g);
             RectangleF r = new RectangleF(this.currentOrigin.X, this.currentOrigin.Y, this.listBounds.Width, height);
-            fmt.Draw(g, r, lvg.Header, lvg.HeaderAlignment);
+            if (virtualGroup != null)
+                fmt.Draw(g, r, virtualGroup.Header, virtualGroup.HeaderAlignment);
+            else
+                fmt.Draw(g, r, lv.Groups[groupIndex].Header, lv.Groups[groupIndex].HeaderAlignment);
             this.currentOrigin.Y += height;
         }
 
@@ -1256,6 +1284,9 @@ namespace BrightIdeasSoftware
         // Cached values
         private SortedList<int, ColumnHeader> sortedColumns;
         private List<int> groupStartPositions;
+        private readonly List<int> defaultGroupItems = new List<int>();
+        private IList<OLVGroup> VirtualGroups => (this.ListView as ObjectListViewBase)?.OLVGroups;
+        private int virtualGroupRowCount;
 
         // Per-page variables
         private RectangleF pageBounds;
